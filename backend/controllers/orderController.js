@@ -121,7 +121,7 @@ const readDate = (value) => {
   return date;
 };
 
-// Revenue is what customers paid on delivered orders: dishes + delivery - discount.
+// Revenue is what customers paid on delivered orders (dishes + delivery - discount), less refunds.
 const revenueMetrics = handle(async (req, res) => {
   const { restaurantId, from, to } = req.query;
   const scope = restaurantScope(req.user, restaurantId)?.map((id) => requireId(id));
@@ -130,7 +130,9 @@ const revenueMetrics = handle(async (req, res) => {
   const match = {};
   if (from || to) match.date = { ...(from && { $gte: readDate(from) }), ...(to && { $lte: readDate(to) }) };
 
-  const revenue = { $sum: { $ifNull: ["$subOrders.total", 0] } };
+  const revenue = {
+    $sum: { $subtract: [{ $ifNull: ["$subOrders.total", 0] }, { $ifNull: ["$subOrders.refundedAmount", 0] }] },
+  };
   const orders = { $addToSet: "$_id" };
   const [result] = await orderModel.aggregate([
     { $match: match },

@@ -1,10 +1,10 @@
 # Threat model
 
-Covers the ordering app after Phase 2. Refunds, the agent and photos are added in their own phases.
+Covers the ordering app and refunds (Phases 1 to 3). The agent is added in its own phase.
 
 ## What we protect
 
-Customer data (orders, addresses, tickets), money (prices, payment state, refunds later), and restaurant and admin functions.
+Customer data (orders, addresses, tickets), money (prices, payment state, refunds), and restaurant and admin functions.
 
 **Main rule:** the browser is never trusted. It may say *what* the customer wants (dish IDs, quantities, a promo code). Who they are, what it costs and whether it was paid are decided on the server.
 
@@ -24,6 +24,13 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 | Visitor | Sends database operators such as `{"$gt": ""}` | Rejected before any controller runs | `access` |
 | Visitor | Forges a Stripe webhook | Signature check, then the session is fetched from Stripe | `payments` |
 | Anyone | Sends the same request many times at once | Payment and cart changes are single atomic updates | `payments`, `orders` |
+| Customer | Claims a refund for someone else's, unpaid, undelivered or old order | Ownership, payment, delivery and 24-hour checks in `services/refunds.js` | `refunds` |
+| Customer | Asks for more than they paid, or claims a dish twice | The server works out the amount; each dish can be claimed once | `refunds` |
+| Customer | Sends the same request many times at once | Unique keys in the database; repeats return the first request | `refunds` |
+| Customer | Uploads a script as a "photo" | The type is read from the file's content; 3 files of 5 MB at most | `refunds` |
+| Restaurant owner | Decides another restaurant's refund, or approves twice | Ownership check; the decision, the order total and the credit change in one transaction | `refunds` |
+| Admin | Approves a refund | Not allowed; only the restaurant's owner decides | `refunds` |
+| Anyone | Opens a refund photo by its address | Photos are outside the public folder and need the right login | `refunds` |
 
 ## Known gaps
 
@@ -33,5 +40,7 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 | No rate limit on login or registration | Before the public deployment (Phase 8) |
 | The login token is kept in browser storage, so a script injection could read it. It expires after 7 days | Accepted for the demo |
 | Demo logins are public in `scripts/seed.js`, including an admin | Use a different admin password in the deployed app (Phase 8) |
-| Uploaded dish photos are checked by declared type and size, not content | Reviewed with photo evidence (Phase 5) |
+| Uploaded dish photos (menu) are checked by declared type and size, not content | Phase 5 |
+| Refund photos keep hidden details such as location, and reused or edited photos are not detected | Phase 5 |
+| If an owner never answers, the refund request waits forever | Not decided yet |
 | Real Stripe has not been tried, only a stand-in in tests | Optional, before enabling it |

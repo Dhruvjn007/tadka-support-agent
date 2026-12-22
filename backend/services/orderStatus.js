@@ -35,6 +35,7 @@ export const setDeliveryStatus = (order, status, restaurantIds = null) => {
   for (const sub of parts) {
     if (sub.status === status) continue;
     sub.status = status;
+    if (status === STATUS.DELIVERED) sub.deliveredAt = at;
     order.statusTimeline.push({ status, at, restaurantId: sub.restaurantId });
   }
 

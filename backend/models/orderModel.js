@@ -36,6 +36,8 @@ const subOrderSchema = new mongoose.Schema(
     subTotal: { type: Number, default: 0 },
     promoDiscount: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
+    refundedAmount: { type: Number, default: 0 },
+    deliveredAt: { type: Date },
     deliveryType: { type: String, enum: ["driver"] },
     deliveryFee: { type: Number, default: 0 },
     etaMinutes: { type: Number },

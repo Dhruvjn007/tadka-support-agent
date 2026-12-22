@@ -54,6 +54,21 @@ export const stripeProvider = {
     };
   },
 
+  async refund({ paymentId, amountPaise, idempotencyKey }) {
+    const failed = (refund) => ["failed", "canceled"].includes(refund.status);
+    // Stripe forgets idempotency keys after a while, so a late retry first looks for the earlier refund.
+    const { data } = await getStripe().refunds.list({ payment_intent: paymentId, limit: 100 });
+    const existing = data.find((refund) => refund.metadata?.key === idempotencyKey && !failed(refund));
+    if (existing) return { refundId: existing.id };
+
+    const refund = await getStripe().refunds.create(
+      { payment_intent: paymentId, amount: amountPaise, metadata: { key: idempotencyKey } },
+      { idempotencyKey: `${idempotencyKey}_${data.filter((r) => r.metadata?.key === idempotencyKey).length}` }
+    );
+    if (failed(refund)) throw new Error(`Stripe refund ${refund.id} ${refund.status}`);
+    return { refundId: refund.id };
+  },
+
   async cancelCheckout(sessionId) {
     const session = await getStripe().checkout.sessions.retrieve(sessionId);
     if (session.status === "open") await getStripe().checkout.sessions.expire(sessionId);

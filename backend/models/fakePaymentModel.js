@@ -8,6 +8,7 @@ const fakePaymentSchema = new mongoose.Schema(
     amountPaise: { type: Number, required: true },
     status: { type: String, enum: ["open", "paid", "cancelled"], default: "open" },
     paymentId: { type: String },
+    refunds: [{ _id: false, key: String, refundId: String, amountPaise: Number }],
     successUrl: { type: String, required: true },
     cancelUrl: { type: String, required: true },
   },

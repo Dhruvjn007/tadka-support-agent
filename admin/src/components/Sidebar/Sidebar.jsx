@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { assets } from '../../assets/assets'
 import useUI from '../../ui/useUI.jsx'
 
-const Sidebar = ({ role }) => {
+const Sidebar = ({ role, pendingRefunds }) => {
   const location = useLocation()
   const { t } = useUI()
   const isActive = (path) => location.pathname.startsWith(path)
@@ -21,6 +21,11 @@ const Sidebar = ({ role }) => {
       <Link to="/orders" className={`sidebar-item ${isActive('/orders') ? 'active' : ''}`}>
         <img src={assets.order_icon} alt="" />
         <p>{t("orders")}</p>
+      </Link>
+      <Link to="/refunds" className={`sidebar-item ${isActive('/refunds') ? 'active' : ''}`}>
+        <img src={assets.order_icon} alt="" />
+        <p>{t("refunds")}</p>
+        {pendingRefunds > 0 && <span className="sidebar-count" aria-label={`${pendingRefunds} waiting`}>{pendingRefunds}</span>}
       </Link>
       <Link to="/dashboard" className={`sidebar-item ${isActive('/dashboard') ? 'active' : ''}`}>
         <img src={assets.order_icon} alt="" />

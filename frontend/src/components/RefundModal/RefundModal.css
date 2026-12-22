@@ -1,0 +1,33 @@
+.refund-modal{ max-height: 90vh; overflow-y: auto; background: var(--body-color); }
+.refund-hint{ margin: 0 0 8px; font-size: 14px; color: var(--light-text-secondary, #6b7280); }
+.refund-modal textarea{ font: inherit; }
+.refund-modal select{
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color, #e6e6e6);
+  background: var(--body-color, #fff);
+  color: var(--light-text, #111);
+  font: inherit;
+}
+.refund-items{ border: 0; padding: 0; margin: 8px 0; }
+.refund-items legend, .refund-photos-title{ font-weight: 700; }
+.refund-item{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.refund-photo-row{ display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.refund-photo, .refund-add-photo{ width: 84px; height: 84px; border-radius: 10px; cursor: pointer; }
+.refund-photo{ position: relative; padding: 0; border: 0; overflow: hidden; }
+.refund-photo img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+.refund-photo span{
+  position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; line-height: 20px;
+  border-radius: 50%; background: rgba(0,0,0,.7); color: #fff;
+}
+.refund-add-photo{
+  display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 700;
+  border: 2px dashed var(--border-color, #c9c9c9);
+}
+.refund-add-photo input{ position: absolute; width: 1px; height: 1px; opacity: 0; }
+.refund-add-photo:focus-within{ outline: 2px solid tomato; }
+.refund-error{ color: #dc2626; font-weight: 700; margin: 10px 0 0; }
+
+.refund-status{ grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); font-size: 14px; }
+.refund-status small{ display: block; margin-top: 2px; }
+.store-credit{ font-weight: 800; white-space: nowrap; }

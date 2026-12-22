@@ -2,7 +2,7 @@
 
 A food delivery app that will get an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
 
-**Status:** Phases 1 and 2 (base app, then security fixes) are done. There is no AI agent or refund flow yet.
+**Status:** Phases 1 to 3 (base app, security fixes, refunds) are done. There is no AI agent yet.
 
 | Folder | What it is | Local address |
 |---|---|---|
@@ -18,6 +18,10 @@ A food delivery app that will get an AI customer support agent: order help, trac
 4. Start each part: `npm run server` in `backend`, and `npm run dev` in `frontend` and `admin`.
 
 Payments use a built-in fake provider with its own demo page, where you can pay or cancel. It needs no account. Set `PAYMENT_PROVIDER=stripe` and a Stripe test key to use Stripe Checkout.
+
+## Refunds
+
+Within 24 hours of delivery, a customer can ask for a refund on My Orders, with a photo of the food. The restaurant's owner sees it under Refunds in the portal and approves all of it, part of it, or rejects it. Nothing is refunded automatically. Card orders go back to the card; cash orders become store credit, which is shown to the customer but cannot be spent at checkout yet.
 
 ## Tests
 

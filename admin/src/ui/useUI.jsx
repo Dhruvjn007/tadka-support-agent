@@ -8,6 +8,7 @@ const labels = {
     addItem: "Add Item",
     orders: "Orders",
     dashboard: "Dashboard",
+    refunds: "Refunds",
     revenue: "Revenue",
     totalRevenue: "Total revenue",
     totalOrders: "Total orders",

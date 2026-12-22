@@ -5,16 +5,39 @@ import axios from "axios";
 import { formatPrice } from "../../utils/money";
 import { assets } from "../../assets/assets";
 import { useNavigate } from "react-router-dom";
+import RefundModal from "../../components/RefundModal/RefundModal";
+import { claimableParts } from "../../utils/refunds";
 
 const MyOrders = () => {
-  const { url, token } = useContext(StoreContext);
+  const { url, token, restaurants } = useContext(StoreContext);
   const [data, setData] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const latestRef = useRef(null);
   const [supportModal, setSupportModal] = useState({ open: false, order: null, subject: "", message: "" });
   const [reviewModal, setReviewModal] = useState({ open: false, order: null, ratingFood: 5, ratingDriver: 5, comment: "" });
+  const [refunds, setRefunds] = useState([]);
+  const [storeCredit, setStoreCredit] = useState(0);
+  const [refundOrder, setRefundOrder] = useState(null);
   const navigate = useNavigate();
+
+  const fetchRefunds = async () => {
+    try {
+      const res = await axios.get(`${url}/api/refund/mine`, { headers: { token } });
+      setRefunds(res.data.data);
+      setStoreCredit(res.data.storeCredit);
+    } catch {
+      // Orders still show without refund details.
+    }
+  };
+
+  const refundText = (refund) => {
+    if (refund.status === "pending") return `Refund of ${formatPrice(refund.requestedAmount)} requested. Waiting for the restaurant to decide.`;
+    if (refund.status === "rejected") return "The restaurant declined your refund request.";
+    const where = refund.method === "card" ? "to your card" : "as store credit";
+    if (refund.status === "processing") return `Refund of ${formatPrice(refund.refundedAmount)} approved. It is on its way ${where}.`;
+    return `${formatPrice(refund.refundedAmount)} refunded ${where}.`;
+  };
 
 
   const translateStatus = (statusRaw) => {
@@ -42,6 +65,7 @@ const MyOrders = () => {
   };
 
   const fetchOrders = async () => {
+    fetchRefunds();
     try {
       setLoadingOrders(true);
       const res = await axios.post(
@@ -188,6 +212,7 @@ const MyOrders = () => {
           Latest order is at the top of the list.
         </p>
         <div className="toolbar-actions">
+          {storeCredit > 0 && <span className="store-credit">Store credit: {formatPrice(storeCredit)}</span>}
           <button
             className="ghost-btn"
             onClick={fetchOrders}
@@ -220,6 +245,8 @@ const MyOrders = () => {
           else if (status.includes("awaiting") || status.includes("cancelled")) statusClass = "status-inactive";
 
           const hasReview = status.includes("delivered");
+          const canRefund = claimableParts(order, refunds).length > 0;
+          const orderRefunds = refunds.filter((r) => r.orderId === order._id);
           const ratingFood = order?.ratingFood;
           const ratingDriver = order?.ratingDriver;
           const hasRating = ratingFood || ratingDriver;
@@ -277,7 +304,7 @@ const MyOrders = () => {
                 </div>
               )}
 
-              <div className={`order-actions ${hasReview ? "triple" : "dual"}`}>
+              <div className={`order-actions ${canRefund || !hasReview ? "dual" : "triple"}`}>
                 <button
                   type="button"
                   className="action-btn"
@@ -294,6 +321,11 @@ const MyOrders = () => {
                 >
                   Support
                 </button>
+                {canRefund && (
+                  <button type="button" className="action-btn" onClick={() => setRefundOrder(order)} disabled={submitting}>
+                    Refund
+                  </button>
+                )}
                 {hasReview && (
                   <button
                     type="button"
@@ -305,10 +337,31 @@ const MyOrders = () => {
                   </button>
                 )}
               </div>
+              {orderRefunds.map((refund) => (
+                <p key={refund._id} className="refund-status">
+                  {refundText(refund)}
+                  {refund.decisionNote && <small>Restaurant&apos;s note: {refund.decisionNote}</small>}
+                </p>
+              ))}
             </div>
           );
         })}
       </div>
+
+      {refundOrder && (
+        <RefundModal
+          url={url}
+          token={token}
+          order={refundOrder}
+          parts={claimableParts(refundOrder, refunds)}
+          restaurants={restaurants}
+          onClose={() => setRefundOrder(null)}
+          onSent={() => {
+            setRefundOrder(null);
+            fetchRefunds();
+          }}
+        />
+      )}
 
       {supportModal.open && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

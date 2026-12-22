@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
     cartData: { type: Object, default: {} },
     role: { type: String, enum: ["user", "admin", "restaurantOwner"], default: "user" },
     restaurantIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "restaurant" }],
+    storeCreditPaise: { type: Number, default: 0, min: 0 },
     active: { type: Boolean, default: true },
   },
   { minimize: false, timestamps: true }

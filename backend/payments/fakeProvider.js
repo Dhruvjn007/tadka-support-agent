@@ -31,6 +31,22 @@ export const fakeProvider = {
     await fakePaymentModel.updateOne({ sessionId, status: "open" }, { status: "cancelled" });
   },
 
+  async refund({ paymentId, amountPaise, idempotencyKey }) {
+    // One atomic update: skipped if the key was used or the total would pass what was paid.
+    await fakePaymentModel.updateOne(
+      {
+        paymentId,
+        status: "paid",
+        "refunds.key": { $ne: idempotencyKey },
+        $expr: { $lte: [{ $add: [{ $sum: "$refunds.amountPaise" }, amountPaise] }, "$amountPaise"] },
+      },
+      { $push: { refunds: { key: idempotencyKey, refundId: newId("fake_re"), amountPaise } } }
+    );
+    const payment = await fakePaymentModel.findOne({ paymentId, "refunds.key": idempotencyKey });
+    if (!payment) throw new Error("The fake provider refused the refund");
+    return { refundId: payment.refunds.find((refund) => refund.key === idempotencyKey).refundId };
+  },
+
   // Used only by the demo payment page.
   async pay(sessionId) {
     await fakePaymentModel.updateOne({ sessionId, status: "open" }, { status: "paid", paymentId: newId("fake_pi") });

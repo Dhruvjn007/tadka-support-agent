@@ -14,6 +14,7 @@ import restaurantRouter from "./routes/restaurantRoute.js"
 import promotionRouter from "./routes/promotionRoute.js"
 import reviewRouter from "./routes/reviewRoute.js"
 import supportRouter from "./routes/supportRoute.js"
+import refundRouter from "./routes/refundRoute.js"
 import fakePaymentRouter from "./routes/fakePaymentRoute.js"
 import { rejectOperators } from "./utils/http.js"
 import stripeWebhookRouter from "./routes/stripeRoute.js"
@@ -57,6 +58,7 @@ app.use("/api/restaurant", restaurantRouter)
 app.use("/api/promo", promotionRouter)
 app.use("/api/review", reviewRouter)
 app.use("/api/support", supportRouter)
+app.use("/api/refund", refundRouter)
 if ((process.env.PAYMENT_PROVIDER || "fake") === "fake") app.use("/api/fake-payment", fakePaymentRouter)
 
 app.get("/", (req, res) => {
@@ -67,7 +69,12 @@ app.get("/", (req, res) => {
 app.use((error, req, res, _next) => {
   const status = error.message === "Not allowed by CORS" ? 403 : error.name === "MulterError" ? 400 : error.status || 500;
   if (status >= 500) console.error(error);
-  res.status(status).json({ success: false, message: status >= 500 ? "Error" : "Invalid request" });
+  const message =
+    status >= 500 ? "Error"
+    : error.code === "LIMIT_FILE_SIZE" ? "Each photo must be 5 MB or smaller"
+    : ["LIMIT_FILE_COUNT", "LIMIT_UNEXPECTED_FILE"].includes(error.code) ? "Too many photos"
+    : "Invalid request";
+  res.status(status).json({ success: false, message });
 });
 
 export default app

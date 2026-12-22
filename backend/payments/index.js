@@ -4,6 +4,7 @@ import { stripeProvider } from "./stripeProvider.js";
 // Every provider implements:
 //   createCheckout({ order, successUrl, cancelUrl }) -> { url, sessionId }
 //   getPayment(sessionId) -> { status: "paid" | "open" | "cancelled", paymentId, orderId, amountPaise, currency }
+//   refund({ paymentId, amountPaise, idempotencyKey }) -> { refundId }; the same key never pays twice
 //   cancelCheckout(sessionId): closes an unpaid checkout; does nothing if it is already paid
 const providers = { fake: fakeProvider, stripe: stripeProvider };
 
