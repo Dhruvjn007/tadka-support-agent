@@ -21,6 +21,7 @@ jobs:
       run:
         working-directory: backend
     steps:
+      - uses: actions/checkout@v4
       # Refunds use transactions, which need a replica set, as on Atlas. A service container cannot start one.
       - &start-mongo
         name: Start MongoDB as a one-member replica set
@@ -31,7 +32,6 @@ jobs:
             sleep 2
           done
           until docker exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; do sleep 1; done
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
       - run: npm ci
