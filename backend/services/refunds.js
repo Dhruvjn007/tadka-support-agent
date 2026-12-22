@@ -58,13 +58,10 @@ const refundAmount = (items, part, reason) => {
   return amount / 100;
 };
 
-// Creates a request for the restaurant owner. Nothing is ever refunded here.
-export const requestRefund = async ({ userId, orderId, restaurantId, items, reason, description, photos, idempotencyKey }) => {
-  const key = requireText(idempotencyKey, "Idempotency key", 100);
-  const sameRequest = () => refundModel.findOne({ userId, idempotencyKey: key });
-  const repeated = await sameRequest();
-  if (repeated) return repeated;
+const everything = (part) => part.items.map((item) => ({ foodId: String(item.foodId), quantity: item.quantity }));
 
+// Checks every rule and works out the amount, without creating anything.
+export const quoteRefund = async ({ userId, orderId, restaurantId, items, reason, description }) => {
   if (!REASONS.includes(reason)) throw new HttpError(400, "Choose a reason");
   const text = requireText(description, "Description", 1000);
   const order = await orderModel.findOne({ _id: requireId(orderId, "orderId"), userId });
@@ -72,12 +69,44 @@ export const requestRefund = async ({ userId, orderId, restaurantId, items, reas
   if (!part) throw new HttpError(404, "Order not found");
   assertEligible(order, part);
 
-  // Food that never came cannot be photographed. Everything else needs a photo.
-  if (reason !== "not_received" && !photos.length) throw new HttpError(400, "Please add a photo of the food");
-
   const earlier = await refundModel.find({ orderId: order._id, restaurantId: part.restaurantId });
-  const claimed = readItems(reason === "not_received" ? part.items.map((i) => ({ foodId: String(i.foodId), quantity: i.quantity })) : items, part, earlier);
-  const requestedAmount = refundAmount(claimed, part, reason);
+  if (earlier.some((refund) => refund.status === "pending")) {
+    throw new HttpError(409, "A refund request for this order is already waiting for the restaurant");
+  }
+  const claimed = readItems(reason === "not_received" ? everything(part) : items, part, earlier);
+  return {
+    order,
+    part,
+    items: claimed,
+    description: text,
+    amount: refundAmount(claimed, part, reason),
+    // Food that never came cannot be photographed. Everything else needs a photo.
+    needsPhoto: reason !== "not_received",
+  };
+};
+
+// Creates a request for the restaurant owner. Nothing is ever refunded here.
+export const requestRefund = async ({ photos, idempotencyKey, expectedAmount, ...input }) => {
+  const { userId, reason } = input;
+  const key = requireText(idempotencyKey, "Idempotency key", 100);
+  const sameRequest = () => refundModel.findOne({ userId, idempotencyKey: key });
+  const repeated = await sameRequest();
+  if (repeated) return repeated;
+
+  let quote;
+  try {
+    quote = await quoteRefund(input);
+  } catch (error) {
+    // A parallel copy of this same request may have been saved a moment ago.
+    const winner = await sameRequest();
+    if (winner) return winner;
+    throw error;
+  }
+  const { order, part, amount } = quote;
+  if (expectedAmount !== undefined && expectedAmount !== amount) {
+    throw new HttpError(409, "The refund amount has changed. Please ask again.");
+  }
+  if (quote.needsPhoto && !photos.length) throw new HttpError(400, "Please add a photo of the food");
 
   const saved = await savePhotos(photos);
   try {
@@ -85,11 +114,11 @@ export const requestRefund = async ({ userId, orderId, restaurantId, items, reas
       orderId: order._id,
       userId,
       restaurantId: part.restaurantId,
-      items: claimed,
+      items: quote.items,
       reason,
-      description: text,
+      description: quote.description,
       photos: saved,
-      requestedAmount,
+      requestedAmount: amount,
       method: order.paymentMethod === "card" ? "card" : "store_credit",
       idempotencyKey: key,
     });

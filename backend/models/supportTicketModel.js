@@ -4,6 +4,7 @@ const supportTicketSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
     orderId: { type: mongoose.Schema.Types.ObjectId, ref: "order" },
+    chatId: { type: String }, // set when the assistant handed a chat over
     subject: { type: String, required: true },
     message: { type: String, required: true },
     status: {
@@ -21,6 +22,8 @@ const supportTicketSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+supportTicketSchema.index({ chatId: 1 }, { unique: true, partialFilterExpression: { chatId: { $exists: true } } });
 
 const supportTicketModel =
   mongoose.models.supportTicket ||

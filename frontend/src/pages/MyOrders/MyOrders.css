@@ -412,3 +412,10 @@
   .my-orders-order img{ width: 40px; height: 40px; }
   .my-orders-order button{ justify-self: start; }
 }
+@media (max-width: 600px){
+  .my-orders-order{ grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .my-orders-order .status-cell,
+  .my-orders-order .order-actions,
+  .my-orders-order .order-ratings{ grid-column: 1 / -1; width: 100%; }
+  .status-badge{ min-width: 0; width: 100%; }
+}

@@ -18,10 +18,12 @@ const upload = multer({
   limits: { fileSize: MAX_PHOTO_BYTES, files: MAX_PHOTOS, fields: 10, fieldSize: 20 * 1024 },
 });
 
+export const uploadPhotos = upload.array("photos", MAX_PHOTOS);
+
 const refundRouter = express.Router();
 refundRouter.use(authMiddleware);
 
-refundRouter.post("/request", upload.array("photos", MAX_PHOTOS), createRefund);
+refundRouter.post("/request", uploadPhotos, createRefund);
 refundRouter.get("/mine", myRefunds);
 refundRouter.get("/list", requireOwnerOrAdmin, listRefunds);
 refundRouter.get("/pending-count", requireOwnerOrAdmin, pendingCount);

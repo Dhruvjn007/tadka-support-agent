@@ -13,3 +13,9 @@
 | One refund request per restaurant in an order | Each owner decides only about their own food |
 | Approval and payment are separate steps for cards | If the provider is down, the approval is kept and the payment can be sent again without paying twice |
 | Delivery is refunded only when nothing arrived | The delivery itself was done in the other cases |
+| Confirm buttons use the customer's own login, not the agent token | Even a fully misled assistant cannot cancel or request anything |
+| The assistant cannot cancel an order that is already paid | It would mean giving money back, and that is always a person's decision |
+| Answers appear at once, with live progress before that | Streaming word by word would show text before it is checked |
+| Old tool results are dropped after each answer | They go out of date; the assistant looks things up again |
+| Illness and allergy messages are handled by code | They reach a person even when Gemini is down |
+| If the main model is slow or used up, the small one answers | On the free tier `gemini-4-hydrogen` allows 20 requests a day, and one message needs 2 to 4 |

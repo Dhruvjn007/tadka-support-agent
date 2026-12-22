@@ -14,6 +14,7 @@ import restaurantRouter from "./routes/restaurantRoute.js"
 import promotionRouter from "./routes/promotionRoute.js"
 import reviewRouter from "./routes/reviewRoute.js"
 import supportRouter from "./routes/supportRoute.js"
+import agentRouter from "./routes/agentRoute.js"
 import refundRouter from "./routes/refundRoute.js"
 import fakePaymentRouter from "./routes/fakePaymentRoute.js"
 import { rejectOperators } from "./utils/http.js"
@@ -59,6 +60,7 @@ app.use("/api/promo", promotionRouter)
 app.use("/api/review", reviewRouter)
 app.use("/api/support", supportRouter)
 app.use("/api/refund", refundRouter)
+app.use("/api/agent", agentRouter)
 if ((process.env.PAYMENT_PROVIDER || "fake") === "fake") app.use("/api/fake-payment", fakePaymentRouter)
 
 app.get("/", (req, res) => {

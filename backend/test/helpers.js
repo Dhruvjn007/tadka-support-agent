@@ -7,6 +7,7 @@ import path from "node:path";
 import mongoose from "mongoose";
 
 process.env.JWT_SECRET ||= "test-secret";
+process.env.AGENT_JWT_SECRET = "agent-test-secret";
 process.env.PAYMENT_PROVIDER = "fake";
 process.env.FRONTEND_URL = "http://localhost:5173";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
@@ -47,7 +48,7 @@ export const setup = async () => {
       method,
       headers: {
         ...(typeof body === "string" || body instanceof FormData ? {} : { "content-type": "application/json" }),
-        ...(auth && { token: auth }),
+        ...(auth && { token: auth, authorization: `Bearer ${auth}` }),
         ...headers,
       },
       body: body === undefined || typeof body === "string" || body instanceof FormData ? body : JSON.stringify(body),

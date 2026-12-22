@@ -2,12 +2,13 @@
 
 A food delivery app that will get an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
 
-**Status:** Phases 1 to 3 (base app, security fixes, refunds) are done. There is no AI agent yet.
+**Status:** Phases 1 to 4 (base app, security fixes, refunds, support assistant) are done. Not deployed yet.
 
 | Folder | What it is | Local address |
 |---|---|---|
 | `backend` | Express API with MongoDB | http://localhost:5000 |
 | `frontend` | Customer site (React, Vite) | http://localhost:5173 |
+| `agent` | Support assistant (Python, FastAPI, LangGraph) | http://localhost:8000 |
 | `admin` | Restaurant portal (React, Vite) | http://localhost:5174 |
 
 ## Run it
@@ -22,6 +23,26 @@ Payments use a built-in fake provider with its own demo page, where you can pay 
 ## Refunds
 
 Within 24 hours of delivery, a customer can ask for a refund on My Orders, with a photo of the food. The restaurant's owner sees it under Refunds in the portal and approves all of it, part of it, or rejects it. Nothing is refunded automatically. Card orders go back to the card; cash orders become store credit, which is shown to the customer but cannot be spent at checkout yet.
+
+## Support assistant
+
+A chat window on the customer site, backed by a separate Python service in `agent/` (FastAPI, LangGraph, Gemini).
+
+1. The browser swaps the customer's login for a ten-minute token that opens only the assistant's own routes. The service never sees the login.
+2. Clear messages are routed by code, the rest by the small model. Each topic gets only the tools it needs.
+3. Prices, order states and refunds in an answer are compared with the tool results before the customer sees it.
+4. Cancelling and refund requests are only proposed. They happen when the customer presses a button, with their own login. Refund photos go straight to the shop, not to Gemini.
+
+To run it, copy `agent/.env.example` to `agent/.env`, fill it in, and set `AGENT_JWT_SECRET` in `backend/.env`. Then, in `agent/`:
+
+| Command | What it does |
+|---|---|
+| `uv run uvicorn app.server:app --port 8000` | Starts the service |
+| `uv run pytest -n 8` | Tests with a scripted model, no Gemini requests |
+| `uv run python -m evals.smoke` | 20 sample conversations on real Gemini, about 75 requests |
+| `uv run python -m app.trace [chat id]` | Shows each step of a chat |
+
+Every limit is in `agent/app/config.py`. `AGENT_ENABLED=false` in `backend/.env` switches the assistant off.
 
 ## Tests
 

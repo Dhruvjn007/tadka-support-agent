@@ -116,7 +116,10 @@ const MyOrders = () => {
   };
 
   useEffect(() => {
-    if (token) fetchOrders();
+    if (!token) return;
+    fetchOrders();
+    window.addEventListener("orders-changed", fetchOrders);
+    return () => window.removeEventListener("orders-changed", fetchOrders);
   }, [token]);
 
   const highlightLatest = () => {

@@ -1,0 +1,177 @@
+import cityModel from "../models/cityModel.js";
+import foodModel from "../models/foodModel.js";
+import orderModel from "../models/orderModel.js";
+import refundModel from "../models/refundModel.js";
+import restaurantModel from "../models/restaurantModel.js";
+import supportTicketModel from "../models/supportTicketModel.js";
+import userModel from "../models/userModel.js";
+import { agentEnabled, issueAgentToken, writeAudit } from "../middleware/agentAuth.js";
+import { confirmAction, dismissAction, proposeAction } from "../services/agentActions.js";
+import { cancelBlocker } from "../services/cancelOrder.js";
+import { DELIVERY_FEE } from "../services/pricing.js";
+import { REFUND_WINDOW_HOURS } from "../services/refunds.js";
+import { STATUS } from "../services/orderStatus.js";
+import { handle, HttpError, requireId, requireText } from "../utils/http.js";
+
+const MAX_RESULTS = 8;
+const names = (docs) => new Map(docs.map((doc) => [String(doc._id), doc.name]));
+const money = (value) => Math.round(value * 100) / 100;
+
+// The browser swaps the customer's login for a short, limited token to give to the assistant.
+const createSession = handle(async (req, res) => {
+  if (!agentEnabled()) throw new HttpError(503, "The assistant is switched off");
+  res.json({ success: true, ...issueAgentToken(req.user.id) });
+});
+
+const me = (req, res) => res.json({ success: true, data: { id: req.user.id, scopes: req.agent.scopes } });
+
+const searchMenu = handle(async (req, res) => {
+  const query = String(req.query.q || "").toLowerCase().slice(0, 100);
+  const maxPrice = Number(req.query.maxPrice) || Infinity;
+  const [foods, restaurants, cities] = await Promise.all([
+    foodModel.find({ active: true }).lean(),
+    restaurantModel.find({ active: true }).lean(),
+    cityModel.find().lean(),
+  ]);
+  const restaurantNames = names(restaurants);
+  const cityNames = names(cities);
+  const words = query.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1).map((word) => word.replace(/s$/, ""));
+
+  const data = foods
+    .filter((food) => restaurantNames.has(String(food.restaurantId)) && food.price <= maxPrice)
+    .map((food) => {
+      const restaurant = restaurantNames.get(String(food.restaurantId));
+      const city = cityNames.get(String(food.cityId));
+      const title = food.name.toLowerCase();
+      const rest = [food.description, food.category, restaurant, city, ...(food.tags || [])].join(" ").toLowerCase();
+      const score = words.reduce((sum, word) => sum + (title.includes(word) ? 3 : rest.includes(word) ? 1 : 0), 0);
+      return {
+        score,
+        dish: {
+          foodId: food._id, name: food.name, description: food.description, category: food.category,
+          price: food.price, restaurant, city,
+        },
+      };
+    })
+    .filter(({ score }) => !words.length || score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_RESULTS)
+    .map(({ dish }) => dish);
+  res.json({ success: true, data });
+});
+
+const cart = handle(async (req, res) => {
+  const { cartData = {} } = await userModel.findById(req.user.id);
+  const wanted = Object.entries(cartData).filter(([, quantity]) => quantity > 0);
+  const foods = await foodModel.find({ _id: { $in: wanted.map(([id]) => id) }, active: true }).lean();
+  const items = foods.map((food) => ({
+    foodId: food._id, name: food.name, price: food.price, quantity: cartData[food._id],
+    lineTotal: money(food.price * cartData[food._id]),
+  }));
+  const subTotal = money(items.reduce((sum, item) => sum + item.lineTotal, 0));
+  res.json({
+    success: true,
+    data: { items, subTotal, deliveryFee: items.length ? DELIVERY_FEE : 0, total: items.length ? subTotal + DELIVERY_FEE : 0 },
+  });
+});
+
+// No address, phone, email or payment IDs: the assistant does not need them.
+const describeOrder = (order, refunds, restaurantNames) => {
+  const now = Date.now();
+  return {
+    orderId: order._id,
+    reference: `#${String(order._id).slice(-6)}`,
+    placedAt: order.date,
+    status: order.status,
+    paid: order.payment,
+    paymentMethod: order.paymentMethod === "card" ? "card" : "cash on delivery",
+    subTotal: order.subTotal,
+    deliveryFee: order.deliveryFee,
+    discount: order.promoDiscount,
+    total: order.total,
+    canCancel: cancelBlocker(order) || "yes",
+    parts: order.subOrders.map((sub) => {
+      const deadline = sub.deliveredAt && sub.deliveredAt.getTime() + REFUND_WINDOW_HOURS * 3600000;
+      return {
+        restaurantId: sub.restaurantId,
+        restaurant: restaurantNames.get(String(sub.restaurantId)),
+        status: sub.status,
+        deliveredAt: sub.deliveredAt,
+        refundRequestOpen: Boolean(order.payment && sub.status === STATUS.DELIVERED && deadline > now),
+        items: sub.items.map(({ foodId, name, price, quantity }) => ({ foodId, name, price, quantity })),
+      };
+    }),
+    refunds: refunds
+      .filter((refund) => String(refund.orderId) === String(order._id))
+      .map(({ items, status, requestedAmount, refundedAmount, method, decisionNote }) => ({
+        items: items.map(({ name, quantity }) => ({ name, quantity })),
+        status: status === "pending" ? "waiting for the restaurant's decision" : status,
+        requestedAmount, refundedAmount, decisionNote,
+        method: method === "card" ? "card" : "store credit",
+      })),
+  };
+};
+
+const describeAll = async (orders, userId) => {
+  const [refunds, restaurants] = await Promise.all([
+    refundModel.find({ userId, orderId: { $in: orders.map((order) => order._id) } }).lean(),
+    restaurantModel.find({}, { name: 1 }).lean(),
+  ]);
+  return orders.map((order) => describeOrder(order, refunds, names(restaurants)));
+};
+
+const orders = handle(async (req, res) => {
+  const found = await orderModel.find({ userId: req.user.id }).sort({ date: -1 }).limit(5);
+  res.json({ success: true, data: await describeAll(found, req.user.id) });
+});
+
+const orderById = handle(async (req, res) => {
+  const order = await orderModel.findOne({ _id: requireId(req.params.orderId, "orderId"), userId: req.user.id });
+  if (!order) throw new HttpError(404, "Order not found");
+  res.json({ success: true, data: (await describeAll([order], req.user.id))[0] });
+});
+
+const describeAction = ({ _id, type, summary, amount, needsPhoto, expiresAt }) => ({
+  actionId: _id, type, summary, amount, needsPhoto, expiresAt,
+});
+
+const propose = (type) =>
+  handle(async (req, res) => {
+    const action = await proposeAction(req.user.id, type, req.body);
+    res.status(201).json({ success: true, data: describeAction(action) });
+  });
+
+// One ticket per chat, however often the assistant asks.
+const escalate = handle(async (req, res) => {
+  const chatId = requireText(req.body.chatId, "chatId", 64);
+  const { orderId } = req.body;
+  if (orderId && !(await orderModel.exists({ _id: requireId(orderId, "orderId"), userId: req.user.id }))) {
+    throw new HttpError(404, "Order not found");
+  }
+  const summary = requireText(req.body.summary, "Summary", 1000);
+  const ticket = await supportTicketModel.findOneAndUpdate(
+    { userId: req.user.id, chatId },
+    { $setOnInsert: { subject: "Chat handed over by the assistant", message: summary, ...(orderId && { orderId }) } },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+  );
+  res.status(201).json({ success: true, data: { ticket: `#${String(ticket._id).slice(-6)}`, status: ticket.status } });
+});
+
+// The next two use the customer's own login. An agent token is refused there.
+const confirm = handle(async (req, res) => {
+  const { action, message } = await confirmAction(
+    req.user.id, req.params.id, (req.files || []).map((file) => file.buffer)
+  );
+  await writeAudit({
+    userId: req.user.id, by: "customer", action: `confirm:${action.type}`,
+    details: { actionId: String(action._id), orderId: String(action.orderId), amount: action.amount }, status: 200,
+  });
+  res.json({ success: true, message });
+});
+
+const dismiss = handle(async (req, res) => {
+  await dismissAction(req.user.id, req.params.id);
+  res.json({ success: true });
+});
+
+export { createSession, me, searchMenu, cart, orders, orderById, propose, escalate, confirm, dismiss };

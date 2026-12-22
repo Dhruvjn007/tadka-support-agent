@@ -127,6 +127,7 @@ const StoreContextProvider = (props) => {
         visibleFoods,
         cartItems,
         setCartItems,
+        loadCartData,
         addToCart,
         removeFromCart,
         getTotalCartAmount,

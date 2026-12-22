@@ -10,6 +10,7 @@ import Verify from './pages/Verify/Verify'
 import DemoPayment from './pages/DemoPayment/DemoPayment'
 import MyOrders from './pages/MyOrders/MyOrders'
 import Profile from './pages/Profile/Profile'
+import ChatWidget from './components/ChatWidget/ChatWidget'
 import ScrollToHash from './components/ScrollToHash'
 
 const App = () => {
@@ -31,6 +32,7 @@ const App = () => {
         </Routes>
       </div>
       <Footer />
+      <ChatWidget onLogin={() => setShowLogin(true)} />
       <ScrollToHash offset={80} />
     </>
   )

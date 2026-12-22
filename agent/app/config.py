@@ -1,0 +1,43 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    gemini_api_key: str = ""
+    main_model: str = "gemini-4-hydrogen"
+    small_model: str = "gemini-3.5-flash-lite"  # routing, summaries and fallback
+    mongo_uri: str = ""
+    database: str = "tadka_agent"
+    shop_api_url: str = "http://localhost:5000/api"
+    allowed_origins: str = "http://localhost:5173"
+
+
+class Limits(BaseSettings):
+    """Every limit in one place. Override with e.g. LIMIT_MESSAGES_PER_DAY=100."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="LIMIT_", extra="ignore")
+
+    messages_per_minute: int = 10
+    messages_per_day: int = 50
+    message_chars: int = 1000
+    turns_per_chat: int = 30
+    input_tokens: int = 8000
+    reply_tokens: int = 400
+    model_calls_per_turn: int = 8
+    tool_calls_per_turn: int = 10
+    same_tool_call: int = 2
+    route_changes: int = 2
+    clarifying_questions: int = 2
+    tool_seconds: float = 10
+    turn_seconds: float = 45
+    read_retries: int = 2
+    # Set this to the project's own free daily request limit, shown in Google AI Studio.
+    gemini_requests_per_day: int = 500
+    new_chats_until: float = 0.8  # share of the daily requests after which no new chat starts
+    first_model_seconds: float = 8  # after this the fallback model answers instead
+    model_rest_seconds: float = 60  # how long a failed model is skipped when there is another one
+    last_model_retry_seconds: float = 2  # wait before the one retry when there is no other model
+    breaker_failures: int = 5
+    breaker_seconds: float = 60
+    # Photos (3 of 5 MB each) go straight from the browser to the shop API, which checks them.

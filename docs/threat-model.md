@@ -1,6 +1,6 @@
 # Threat model
 
-Covers the ordering app and refunds (Phases 1 to 3). The agent is added in its own phase.
+Covers the ordering app, refunds and the support assistant (Phases 1 to 4).
 
 ## What we protect
 
@@ -31,11 +31,23 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 | Restaurant owner | Decides another restaurant's refund, or approves twice | Ownership check; the decision, the order total and the credit change in one transaction | `refunds` |
 | Admin | Approves a refund | Not allowed; only the restaurant's owner decides | `refunds` |
 | Anyone | Opens a refund photo by its address | Photos are outside the public folder and need the right login | `refunds` |
+| Customer | Talks the assistant into approving a refund, a discount or admin work | Its token has no permission for any of these, whatever the model says | `agent` |
+| Customer | Uses the assistant to see someone else's order or chat | Every route uses the token's customer; chats are tied to one customer | `agent`, `test_agent` |
+| Text in a dish or review | Gives the assistant instructions | Tool results are marked as data; harmful actions still need the customer's button | `test_agent` |
+| The model | Invents an ID, a price, a cancellation or an approved refund | IDs must come from a tool; answers are compared with tool results | `test_agent`, `test_text` |
+| The model | Cancels or requests something by itself | It can only propose; an agent token is refused on the confirm route | `agent` |
+| Someone who steals an agent token | Uses it elsewhere | Lasts ten minutes, opens only the assistant's routes, signed with its own secret | `agent` |
+| Anyone | Runs up the Gemini bill or floods the chat | Limits per minute, day, chat, message and turn | `test_agent` |
+
+Every call with an agent token is written to an audit log that the app cannot change or delete.
 
 ## Known gaps
 
 | Gap | Plan |
 |---|---|
+| The assistant service uses the same MongoDB login as the shop, so a break-in there could reach shop data | Separate database users (Phase 8) |
+| The audit log is protected by the app, not by the database | Separate database users (Phase 8) |
+| Free Gemini may use what customers write to improve Google's products. Card numbers, emails and phone numbers are masked, but names and addresses are not | Fake customers only |
 | No rate limit on login or registration | Before the public deployment (Phase 8) |
 | The login token is kept in browser storage, so a script injection could read it. It expires after 7 days | Accepted for the demo |
 | Demo logins are public in `scripts/seed.js`, including an admin | Use a different admin password in the deployed app (Phase 8) |
