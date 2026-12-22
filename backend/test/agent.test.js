@@ -84,6 +84,8 @@ test("menu search and cart totals", async () => {
   const menu = await call(t.asha, "GET", "/menu?q=rolls&maxPrice=200");
   assert.deepEqual(menu.body.data.map((d) => d.name), ["Roll", ...menu.body.data.slice(1).map((d) => d.name)]);
   assert.ok(menu.body.data.every((d) => d.price <= 200));
+  const cheapest = (await call(t.asha, "GET", "/menu?sort=price")).body.data.map((d) => d.price);
+  assert.deepEqual(cheapest, [...cheapest].sort((a, b) => a - b));
   await call(t.asha, "POST", "/cart/add", { itemId: t.roll._id });
   await call(t.asha, "POST", "/cart/add", { itemId: t.roll._id });
   await call(t.asha, "POST", "/cart/remove", { itemId: t.roll._id });

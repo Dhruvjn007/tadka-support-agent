@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     gemini_api_key: str = ""
+    # Several keys, separated by commas, each from its own project. A key is used after the one before it reaches a limit.
+    gemini_api_keys: str = ""
     main_model: str = "gemini-4-helium"  # refunds and complex requests
     small_model: str = "gemini-3.5-flash-lite"  # everything else, routing and summaries
     mongo_uri: str = ""
@@ -12,6 +14,10 @@ class Settings(BaseSettings):
     shop_api_url: str = "http://localhost:5000/api"
     allowed_origins: str = "http://localhost:5173"
     photo_check_secret: str = ""  # shared with the shop API; empty switches photo checks off
+
+    def api_keys(self) -> list[str]:
+        keys = [key.strip() for key in self.gemini_api_keys.split(",") if key.strip()]
+        return list(dict.fromkeys(keys or ([self.gemini_api_key] if self.gemini_api_key else [])))
 
 
 class Limits(BaseSettings):
@@ -33,7 +39,7 @@ class Limits(BaseSettings):
     tool_seconds: float = 10
     turn_seconds: float = 45
     read_retries: int = 2
-    # Set this to the project's own free daily request limit, shown in Google AI Studio.
+    # One project's free daily request limit, shown in Google AI Studio. Counted once for each key.
     gemini_requests_per_day: int = 500
     new_chats_until: float = 0.8  # share of the daily requests after which no new chat starts
     first_model_seconds: float = 8  # after this the fallback model answers instead

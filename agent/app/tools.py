@@ -20,6 +20,7 @@ class search_menu(Tool):
 
     query: str = Field(default="", max_length=100, description="One to three keywords, e.g. 'paneer roll'")
     max_price: float | None = Field(default=None, gt=0, description="Highest price in rupees")
+    cheapest_first: bool = Field(default=False, description="Sort by price, lowest first")
 
 
 class get_cart(Tool):
@@ -131,7 +132,7 @@ async def _change_cart(shop: Shop, action: str, args: BaseModel):
 async def run_tool(shop: Shop, args: BaseModel, chat_id: str, transcript: list[dict]):
     match args:
         case search_menu():
-            return await shop.read("/menu", q=args.query, maxPrice=args.max_price)
+            return await shop.read("/menu", q=args.query, maxPrice=args.max_price, sort="price" if args.cheapest_first else None)
         case get_cart():
             return await shop.read("/cart")
         case add_to_cart():

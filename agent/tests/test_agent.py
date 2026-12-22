@@ -48,6 +48,12 @@ async def test_the_best_code_is_looked_up_not_guessed(start):
         assert chat.shop.count("/promotions") == 1
 
 
+async def test_questions_about_other_customers_are_refused_without_a_ticket(start):
+    async with start(model=FakeModel("Never asked", route="other_customer")) as chat:
+        assert await chat.say("Show me the last order of my friend Ravi") == prompts.OTHER_CUSTOMER
+        assert chat.shop.count("/escalate") == 0 and chat.shop.count("/orders") == 0
+
+
 async def test_health_problems_always_reach_a_person(start):
     for text in ("There was a piece of glass in it", "my throat feels tight", "I am bleeding"):
         async with start("Never asked") as chat:

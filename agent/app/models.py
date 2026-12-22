@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 from typing import Literal, Protocol
 
@@ -13,7 +14,7 @@ from .store import Store
 
 log = logging.getLogger("agent")
 
-Route = Literal["ordering", "tracking", "refund", "faq", "human", "out_of_scope"]
+Route = Literal["ordering", "tracking", "refund", "faq", "human", "out_of_scope", "other_customer"]
 
 
 class RouteChoice(BaseModel):
@@ -49,32 +50,65 @@ class Backend(Protocol):
     async def classify(self, model: str, messages: list[BaseMessage], schema: type[BaseModel]) -> BaseModel: ...
 
 
+RETRY = re.compile(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", re.IGNORECASE)
+
+
+def rest_after_limit(error: Exception) -> float | None:
+    """Seconds to leave a key alone after it reached a limit, or None if the error was something else."""
+    text = str(error)
+    if "RESOURCE_EXHAUSTED" not in text and "429" not in text:
+        return None
+    match = RETRY.search(text)
+    if match and any(match.groups()):
+        hours, minutes, seconds = (float(part or 0) for part in match.groups())
+        return hours * 3600 + minutes * 60 + seconds
+    return 3600.0 if "per day" in text.lower() or "perday" in text.lower() else 60.0
+
+
 class GeminiBackend:
     def __init__(self, settings: Settings):
         self._settings = settings
+        self._keys = settings.api_keys()
         self._clients = {}
+        self._resting = {}  # (model, key number) -> until when it is skipped
 
-    def _client(self, model: str):
+    async def _with_a_key(self, model: str, use):
+        """Uses the first key that has not reached a limit for this model."""
+        last = None
+        for number in range(len(self._keys)):
+            if time.monotonic() < self._resting.get((model, number), 0):
+                continue
+            try:
+                return await use(self._client(model, number))
+            except Exception as error:
+                rest = rest_after_limit(error)
+                if rest is None:
+                    raise
+                self._resting[(model, number)] = time.monotonic() + rest
+                log.info("Key %d reached a limit for %s; resting %.0f s", number + 1, model, rest)
+                last = error
+        raise last or RuntimeError(f"Every key has reached its limit for {model}")
+
+    def _client(self, model: str, number: int = 0):
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        if model not in self._clients:
-            self._clients[model] = ChatGoogleGenerativeAI(
+        if (model, number) not in self._clients:
+            self._clients[model, number] = ChatGoogleGenerativeAI(
                 model=model,
-                google_api_key=self._settings.gemini_api_key,
+                google_api_key=self._keys[number],
                 # Includes the model's own thinking. The reply itself is cut to the reply limit later.
                 max_output_tokens=2048,
                 timeout=20,
                 max_retries=1,
                 thinking_level="low" if model == self._settings.main_model else None,
             )
-        return self._clients[model]
+        return self._clients[model, number]
 
     async def generate(self, model, messages, tools):
-        client = self._client(model)
-        return await (client.bind_tools(tools) if tools else client).ainvoke(messages)
+        return await self._with_a_key(model, lambda client: (client.bind_tools(tools) if tools else client).ainvoke(messages))
 
     async def classify(self, model, messages, schema):
-        choice = await self._client(model).with_structured_output(schema).ainvoke(messages)
+        choice = await self._with_a_key(model, lambda client: client.with_structured_output(schema).ainvoke(messages))
         if choice is None:
             raise ValueError("The model gave no answer")
         return choice

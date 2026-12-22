@@ -191,6 +191,8 @@ async def route(state: State, runtime: Runtime[Context]) -> dict:
         return update | handed
     if chosen == "out_of_scope":
         return update | _final(prompts.OUT_OF_SCOPE)
+    if chosen == "other_customer":
+        return update | _final(prompts.OTHER_CUSTOMER)
     return update | {"route": chosen}
 
 

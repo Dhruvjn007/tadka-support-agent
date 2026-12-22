@@ -121,7 +121,8 @@ def main() -> int:
     parser.add_argument("name")
     parser.add_argument("--held-out", action="store_true")
     parser.add_argument("--all", action="store_true")
-    parser.add_argument("--smoke", action="store_true", help="the 20 sample conversations, with both models")
+    parser.add_argument("--smoke", action="store_true", help="the 20 sample conversations")
+    parser.add_argument("--small", action="store_true", help="use only the small model, to save the main one's requests")
     parser.add_argument("--human", action="store_true", help="only the queries written by a person")
     parser.add_argument("--only", default="", help="parts of case names, separated by commas")
     parser.add_argument("--score", action="store_true", help="play nothing")
@@ -138,7 +139,7 @@ def main() -> int:
     if not options.score:
         waiting = [case for case in cases if rows.get(case.id, {}).get("key") != key(case, version)]
         if waiting:
-            asyncio.run(play_all(sorted(waiting, key=lambda case: case.source), options.name, version, not options.smoke))
+            asyncio.run(play_all(sorted(waiting, key=lambda case: case.source), options.name, version, options.small))
             rows = load(options.name)
     result = report(cases, rows, options.show)
     return 0 if result["passed"] == len(cases) else 1

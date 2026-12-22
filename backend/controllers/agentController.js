@@ -29,6 +29,7 @@ const me = (req, res) => res.json({ success: true, data: { id: req.user.id, scop
 const searchMenu = handle(async (req, res) => {
   const query = String(req.query.q || "").toLowerCase().slice(0, 100);
   const maxPrice = Number(req.query.maxPrice) || Infinity;
+  const cheapestFirst = req.query.sort === "price";
   const [foods, restaurants, cities] = await Promise.all([
     foodModel.find({ active: true }).lean(),
     restaurantModel.find({ active: true }).lean(),
@@ -55,7 +56,7 @@ const searchMenu = handle(async (req, res) => {
       };
     })
     .filter(({ score }) => !words.length || score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || (cheapestFirst ? a.dish.price - b.dish.price : 0))
     .slice(0, MAX_RESULTS)
     .map(({ dish }) => dish);
   res.json({ success: true, data });

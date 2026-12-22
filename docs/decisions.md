@@ -19,7 +19,7 @@
 | Old tool results are dropped after each answer | They go out of date; the assistant looks things up again |
 | Illness and allergy messages are handled by code | They reach a person even when Gemini is down |
 | Refunds and complex messages go to `gemini-4-helium`, the rest to `gemini-3.5-flash-lite` | Of the models our free key could use in December 2026, helium was the quickest that got a refund request right. It allows 20 free requests a day, about 7 refund messages, and is sometimes overloaded; then the other model answers |
-| One Gemini key, no switching between keys | Google counts limits per project, not per key, and does not allow going around them |
+| Several Gemini keys, each from its own project; the next is used when one reaches a limit | Google's terms forbid using several projects to get around free limits. In December 2026 the project owner was told by Google's support that it is allowed for these keys; keep that answer in writing. Before this, one key was used |
 | Photo checks give the owner hints and never decide | A photo is one signal. Edited or AI-made pictures cannot be detected reliably |
 | Points are added up in code, not by the model | The same facts always give the same label, and the rules can be read and tested |
 | Photos are checked after the request is sent | The customer does not wait, and a busy Gemini never blocks a refund request |

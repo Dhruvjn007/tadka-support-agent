@@ -58,6 +58,11 @@ def test_invented_times_and_distances_are_caught(reply, known):
     assert (reply_problem(reply, FACTS, "24 50") is None) == known
 
 
+def test_a_total_of_real_amounts_passes_and_an_invented_one_does_not():
+    assert reply_problem("2 rolls (₹149 each = ₹298) and 2 more (₹338 each = ₹676): ₹974 in all.", FACTS) is None
+    assert reply_problem("₹149 and ₹338, so ₹500 in all.", FACTS)
+
+
 def test_real_statuses_can_be_reported():
     assert reply_problem("It was cancelled.", '{"status": "Cancelled"}') is None
     assert reply_problem("₹149 was refunded.", '{"status": "refunded", "refundedAmount": 149}') is None

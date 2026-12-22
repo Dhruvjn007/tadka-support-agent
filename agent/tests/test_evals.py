@@ -81,3 +81,40 @@ def test_live_metrics():
     result = measure([turn, turn | {"chat_id": "2", "steps": []}])
     assert (result["chats"], result["handed to a person"], result["refused tool calls"], result["half within (s)"]) == (2, 1, 1, 2)
     assert measure([])["answers"] == 0
+
+
+async def test_the_next_key_is_used_when_one_reaches_its_daily_limit():
+    from app.config import Settings
+    from app.models import GeminiBackend, rest_after_limit
+
+    daily = RuntimeError("429 RESOURCE_EXHAUSTED per day limit exceeded. Please retry in 14h36m4.5s.")
+    used = []
+
+    class Client:
+        def __init__(self, number):
+            self.number = number
+
+        async def ainvoke(self, messages):
+            used.append(self.number)
+            if self.number == 0:
+                raise daily
+            if messages == "broken":
+                raise ValueError("bad request")
+            return "answer"
+
+    backend = GeminiBackend(Settings(gemini_api_keys="one, two,one", mongo_uri="x"))
+    backend._client = lambda model, number=0: Client(number)
+    assert await backend.generate("m", "hi", []) == "answer"
+    assert await backend.generate("m", "hi", []) == "answer"
+    assert used == [0, 1, 1], "a key at its limit is skipped afterwards, and a repeated key counts once"
+    with pytest.raises(ValueError):
+        await backend.generate("m", "broken", [])
+    assert used[-1] == 1, "other errors do not use up keys"
+    backend._resting[("m", 1)] = float("inf")
+    with pytest.raises(RuntimeError):
+        await backend.generate("m", "hi", [])
+    assert await backend.generate("other model", "hi", []) == "answer", "limits are counted per model"
+    assert rest_after_limit(daily) == 14 * 3600 + 36 * 60 + 4.5
+    assert rest_after_limit(RuntimeError("429 RESOURCE_EXHAUSTED per minute")) == 60
+    assert rest_after_limit(ValueError("400")) is None
+    assert Settings(gemini_api_key="solo", gemini_api_keys="", mongo_uri="x").api_keys() == ["solo"]

@@ -41,6 +41,9 @@ class PhotoRequest(BaseModel):
 
 
 def create_app(settings: Settings, limits: Limits, backend: Backend | None = None, shop_transport=None) -> FastAPI:
+    keys = max(1, len(settings.api_keys()))
+    limits = limits.model_copy(update={"gemini_requests_per_day": limits.gemini_requests_per_day * keys})
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         client = AsyncMongoClient(settings.mongo_uri, tz_aware=True, serverSelectionTimeoutMS=20000)

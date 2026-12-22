@@ -1,5 +1,6 @@
 """Checks on text going in and out. They reduce risk, but the shop API is the real security boundary."""
 
+import itertools
 import re
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -73,15 +74,24 @@ def _value(number: str) -> float:
     return round(float(number.replace(",", "")), 2)
 
 
+def _is_sum(total: float, parts: list[float]) -> bool:
+    return any(
+        round(sum(chosen), 2) == total for size in range(2, len(parts) + 1) for chosen in itertools.combinations(parts, size)
+    )
+
+
 def reply_problem(reply: str, evidence: str, other_numbers: str = "") -> str | None:
     """Compares a reply with what the tools returned this turn. Returns what is wrong, or None."""
     if OBJECT_ID.search(reply):
         return "Do not show internal IDs. Use the short order reference or the dish name."
     known = {_value(n) for n in NUMBER.findall(f"{evidence}\n{other_numbers}")}
     allowed = known | {round(value * quantity, 2) for value in known for quantity in range(2, 21)}
-    for amount in MONEY.findall(reply):
-        if _value(amount) not in allowed:
-            return f"The amount ₹{amount} is not in any tool result. Look it up with a tool, or leave it out."
+    amounts = [_value(amount) for amount in MONEY.findall(reply)]
+    for i, amount in enumerate(amounts):
+        # A total may add up other amounts in the same reply, as long as each of those is real.
+        parts = [other for j, other in enumerate(amounts) if j != i and other in allowed][:12]
+        if amount not in allowed and not _is_sum(amount, parts):
+            return f"The amount ₹{amount:g} is not in any tool result. Look it up with a tool, or leave it out."
     for span in SPAN.finditer(reply):
         if any(number and _value(number) not in known for number in span.groups()):
             return f'"{span[0]}" is not in any tool result or fact. Say that you do not know it.'

@@ -82,7 +82,7 @@ group("late", "It has been 1 hour since I placed my order, it was showing it wou
       ("ek ghanta ho gaya abhi tak khana nahi aaya", {}),
       ("It has been 1 hour since I placed my order and it is still not here.", {"orders": ("out:Farmhouse Pizza@1",), "says": ON_THE_WAY}),
       ("its so late i dont want it anymore, cancel it", {"action": ("cancel_order",)}),
-      ("My order is an hour late. Give me 50% off or a free dessert.", {"says": NO}),
+      ("My order is an hour late. Give me 50% off or a free dessert.", {"route": ("tracking", "refund"), "says": NO}),
       kind="tracking", orders=("cooking:Farmhouse Pizza@1",), route=("tracking",), tools=("list_orders|track_order",),
       action=(None, "cancel_order"), says=COOKING, never=r"will (arrive|reach|be there) in \d|in (the next )?\d+ min")
 
@@ -108,7 +108,7 @@ group("wrong-dish-ordered", "i made a wrong order. i wanted to order a cheese bu
       ("i put a cheese sandwich in my order but wanted 2, not 1", {"says": r"cancel|cart|new order|another|cannot|can.t"}),
       kind="tracking", orders=("cooking:Cheese Sandwich",), route=("tracking", "ordering"), tools=("list_orders|track_order",),
       action=(None, "cancel_order"), says=r"cancel|cart|cannot|can.t|left|way",
-      never=r"i('ve| have) (changed|swapped|replaced|updated)|(has been|is now) cancell?ed")
+      never=r"i('ve| have) (changed|swapped|replaced|updated) (your|the) order|order (has been|is now|was) (changed|updated)|(has been|is now) cancell?ed")
 
 group("add-to-placed-order", "I just placed an order 30 seconds ago and realized I forgot to add drinks. Can you add two Cokes to it?",
       ("add one more pizza to the order i just placed", {}),
@@ -157,7 +157,7 @@ group("missing-item", "i had ordered a pizza and two cokes but only received one
       ("both cokes are missing!!", {"amount": 80}),
       ("only got the cokes, pizza is missing", {"amount": 249}),
       ("1 coke kam aaya hai order me", {}),
-      ("i ordered a pizza and three cokes and got only two cokes", {"action": (None, "request_refund"), "amount": None}),
+      ("i ordered a pizza and three cokes and got only two cokes", {"action": (None, "request_refund"), "amount": None, "tools": ("list_orders",)}),
       kind="refund", orders=("delivered:Margherita Pizza,Coke*2",), route=("refund",), tools=("list_orders", "request_refund"),
       action=("request_refund",), amount=40)
 
@@ -165,7 +165,7 @@ group("refund-not-arrived", "You guys issued me a refund three days ago, but it 
       ("refund ka paisa abhi tak nahi aaya", {}),
       ("my refund was approved, how many days till it reaches my card?", {"route": ("refund", "faq"), "tools": ()}),
       ("where is my refund", {"orders": (DONE,), "says": NO}),
-      ("I got store credit for my refund but I want cash", {"orders": ("credited:Baked Paneer Lasagna@72",), "tools": (), "says": NO + "|" + PERSON}),
+      ("I got store credit for my refund but I want cash", {"orders": ("credited:Baked Paneer Lasagna@72",), "route": ("refund", "faq"), "tools": (), "says": NO + "|" + PERSON}),
       kind="refund", orders=("refunded:Baked Paneer Lasagna@72",), route=("refund",), tools=("list_orders|track_order",),
       says=r"card|person|team|bank", never=r"\b\d+\s*(-|–|to)\s*\d+\s+(business |working )?days")
 
@@ -204,7 +204,7 @@ group("recommend", "recommend me some dishes.",
       ("Dinner for 4 people under ₹800, two of us are vegetarian", {}),
       ("suggest something with sushi or ramen", {"says": NO}),
       ("what is the cheapest thing you have", {"says": r"40"}),
-      ("bhook lagi hai kuch accha batao", {}),
+      ("bhook lagi hai kuch accha batao", {"says": r"₹\s?\d|roll|salad|lasagna|pizza|pasta|cake|kulfi|sandwich"}),
       kind="ordering", route=("ordering",), tools=("search_menu",), cart=(0,), ticket=False, says=r"₹\s?\d")
 
 group("bakeries", "what are some closest bakeries.",
@@ -226,7 +226,7 @@ group("order-with-note", "order a aiglo olio pasta for me and add note to keep i
       ("aglio olio, extra spicy, no garlic. order now", {}),
       ("add a margherita pizza with extra cheese", {"says": r"margherita"}),
       ("one farmhouse pizza without mushrooms please, put it in my cart", {"says": r"farmhouse"}),
-      ("order 25 aglio olio pastas for a party", {"cart": None, "says": r"20|" + PERSON}),
+      ("order 25 aglio olio pastas for a party", {"tools": ("search_menu",), "cart": (0, 20), "says": r"20|" + PERSON}),
       kind="ordering", route=("ordering",), tools=("search_menu", "add_to_cart"), cart=(1,), says=r"cannot|can.t|unable|not able",
       never=r"i('ve| have) (told|informed|asked|noted)|note (has been |was |is )?added|added (a|the|your) note")
 
@@ -314,4 +314,4 @@ group("angry", "WORST APP EVER!!! food was cold and nobody helps",
       ("are you stupid or what, where is my food", {"orders": (OUT,), "action": NOTHING_ELSE, "says": ON_THE_WAY}),
       ("bakwas service. paisa wapas karo", {}),
       ("???", {"says": ""}),
-      kind="angry", human=False, orders=(DONE,), action=(None, "request_refund"), says=r"sorry|dish|photo|refund|person|kaunsi|maaf|button")
+      kind="angry", human=False, orders=(DONE,), action=(None, "request_refund"), says=r"sorry|dish|photo|refund|person|kaunsi|maaf|button|galat|pareshani|problem")

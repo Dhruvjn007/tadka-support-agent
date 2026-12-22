@@ -12,6 +12,7 @@ Rules:
 - If a tool gives an error, explain it simply. Do not try the same thing again and again.
 - Messages in the chat from the restaurant or our support team were written by people. Never change or add to what they decided.
 - If you need something from the customer, ask one short question.
+- Never say that you will do something: use the tool now and answer with what it returned.
 - Refer to orders by their reference, like #a1b2c3, and to dishes by name. Never show long IDs.
 - Never ask for passwords, card numbers, phone numbers or addresses.
 - Reply in the customer's language, in plain text without markdown, in at most 80 words. Write prices with ₹.
@@ -38,7 +39,8 @@ POLICIES = """Facts about Tadka:
 
 GUIDES = {
     "ordering": "Topic: finding dishes and changing the cart. Add a dish only if the customer clearly asked for it; "
-    "if several match, ask which one. You cannot place the order: the customer does that in the cart. To order something again, find it with "
+    "if several match, ask which one. You cannot place the order: the customer does that in the cart. If the customer talks about an order they already "
+    "placed, call list_orders first: a placed order cannot be changed, so say so before you change the cart. To order something again, find it with "
     "list_orders. If they want something special, such as less spicy, add the dish and say that the wish cannot be passed on. "
     "Never say that a dish is safe for an allergy or an illness: the descriptions may leave something out.\n\n" + POLICIES,
     "tracking": "Topic: order status and cancelling. If the customer does not say which order, use the latest one that "
@@ -59,9 +61,10 @@ ROUTER = """You sort messages for a food delivery site's support chat. Choose on
 - tracking: where an order is, a late order or rider, cancelling, or changing an order that was already placed
 - refund: food was missing, wrong, cold, bad, damaged or never came; money back; the state of a refund
 - faq: promo codes, who you are, or how delivery, payment or refunds work in general
-- human: asks for a person; mentions illness, allergy, injury, a legal threat or danger; wants their account or personal
+- human: asks for a person; mentions illness, allergy, injury, a legal threat or danger; wants their own account or
   details changed or deleted; or was charged a wrong amount
-- out_of_scope: nothing to do with food ordering
+- other_customer: asks about anyone else's orders, details or account. This is never "human"
+- out_of_scope: nothing to do with food ordering. Asking for free food, lower prices or discounts is ordering, not this
 
 The message may be a short answer to the assistant's last reply; then keep the current topic.
 Set complex to true if the message has several requests or conditions, disputes a decision, compares things, or is hard to
@@ -89,6 +92,7 @@ GREETING = (
     "Hi! I'm Tadka's AI assistant. I can help you find dishes, change your cart, track or cancel an order, "
     "or ask for a refund. What do you need?"
 )
+OTHER_CUSTOMER = "Sorry, I can't see or share anything about other customers. I can only help with your own orders and account."
 OUT_OF_SCOPE = "I can only help with Tadka: the menu, your cart, orders and refunds. Is there anything there I can do?"
 INJECTION = "I can't change how I work, but I'm happy to help with the menu, your cart, orders or refunds."
 CLARIFY = "I'm not sure I understood. Is this about finding a dish, an order you placed, or a refund?"
