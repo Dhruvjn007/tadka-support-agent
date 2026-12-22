@@ -36,7 +36,6 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 
 | Gap | Plan |
 |---|---|
-| `npm audit` still reports packages that only a major version fixes: Mongoose 9, React Router 7 and, in the admin portal, Vite 8. `bcrypt` also installs through an outdated `tar` | Decide on the major updates before the public deployment |
 | No rate limit on login or registration | Before the public deployment (Phase 8) |
 | The login token is kept in browser storage, so a script injection could read it. It expires after 7 days | Accepted for the demo |
 | Demo logins are public in `scripts/seed.js`, including an admin | Use a different admin password in the deployed app (Phase 8) |

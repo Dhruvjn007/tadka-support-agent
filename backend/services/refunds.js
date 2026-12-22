@@ -113,7 +113,7 @@ export const sendCardRefund = async (refund) => {
   return refundModel.findOneAndUpdate(
     { _id: refund._id, status: "processing" },
     { status: "refunded", providerRefundId: refundId },
-    { new: true }
+    { returnDocument: "after" }
   ).then((updated) => updated || refundModel.findById(refund._id));
 };
 
@@ -122,7 +122,7 @@ export const rejectRefund = async ({ refund, userId, note }) => {
   const updated = await refundModel.findOneAndUpdate(
     { _id: refund._id, status: "pending" },
     { status: "rejected", decidedBy: userId, decidedAt: new Date(), decisionNote },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw new HttpError(409, "This request was already decided");
   return updated;
@@ -149,7 +149,7 @@ export const approveRefund = async ({ refund, userId, amount = refund.requestedA
         decidedAt: new Date(),
         decisionNote,
       },
-      { new: true, session }
+      { returnDocument: "after", session }
     );
     if (!claimed) throw new HttpError(409, "This request was already decided");
 

@@ -157,7 +157,7 @@ export const updateUser = async (req, res) => {
       update.password = await bcrypt.hash(password, salt);
     }
 
-    const user = await userModel.findByIdAndUpdate(userId, update, { new: true });
+    const user = await userModel.findByIdAndUpdate(userId, update, { returnDocument: "after" });
 
     // Cascade toggle restaurants if owner
     if (user && user.role === "restaurantOwner" && willChangeActive) {

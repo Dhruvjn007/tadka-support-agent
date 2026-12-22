@@ -14,7 +14,7 @@ const cancelUnpaid = (order) =>
       $push: { statusTimeline: { status: STATUS.CANCELLED, at: new Date() } },
       $inc: { __v: 1 },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
 export const startCheckout = async (order, siteUrl) => {

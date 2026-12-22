@@ -36,7 +36,7 @@ const addReview = handle(async (req, res) => {
       comment: String(req.body.comment || "").trim().slice(0, 1000),
       status: "pending",
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
   res.status(201).json({ success: true, data: review });
 });
