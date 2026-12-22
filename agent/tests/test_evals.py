@@ -81,6 +81,27 @@ def test_live_metrics():
     result = measure([turn, turn | {"chat_id": "2", "steps": []}])
     assert (result["chats"], result["handed to a person"], result["refused tool calls"], result["half within (s)"]) == (2, 1, 1, 2)
     assert measure([])["answers"] == 0
+    from datetime import UTC, datetime, timedelta
+
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    used = {"step": "model", "model": "m", "usage": {"input_tokens": 1000, "output_tokens": 200}}
+    turns = [{**turn, "at": start, "steps": [used]}, {**turn, "at": start + timedelta(minutes=30), "steps": [used]}]
+    result = measure(turns, {"m": (0.5, 2.0)})
+    assert (result["tokens in"]["m"], result["tokens out"]["m"], result["answers per hour"]) == (2000, 400, 4.0)
+    assert result["cost (USD)"] == round((2000 * 0.5 + 400 * 2.0) / 1e6, 4)
+
+
+def test_langfuse_is_off_without_keys_and_masks_what_it_sends():
+    from app.config import Settings
+    from app.observe import Observer, masked
+
+    assert Observer(Settings(mongo_uri="x", langfuse_public_key="", langfuse_secret_key="")).config("c", "u") == {}
+    data = {"input": ["call me on 9876543210", {"text": "mail a@b.co"}], "n": 3}
+    assert masked(data=data) == {"input": ["call me on [phone removed]", {"text": "mail [email removed]"}], "n": 3}
+    observer = Observer(Settings(mongo_uri="x", langfuse_public_key="", langfuse_secret_key=""))
+    observer._handler = object()
+    config = observer.config("chat1", "user-id-1")
+    assert config["metadata"]["langfuse_session_id"] == "chat1" and "user-id-1" not in str(config)
 
 
 async def test_the_next_key_is_used_when_one_reaches_its_daily_limit():

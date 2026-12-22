@@ -141,7 +141,7 @@ def start(database):
         shop, model = shop or FakeShop(), model or FakeModel(*(script or ["Hello."]))
         # Counted per database, so only the test about it sets a real value.
         limits = {"gemini_requests_per_day": 100000} | limits
-        settings = Settings(mongo_uri=uri, database=name, gemini_api_key="unused", photo_check_secret="photo-secret", shop_api_url="http://shop.test/api")
+        settings = Settings(mongo_uri=uri, database=name, gemini_api_key="unused", langfuse_public_key="", photo_check_secret="photo-secret", shop_api_url="http://shop.test/api")
         app = create_app(settings, Limits(**limits), model, httpx.MockTransport(shop))
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://agent.test")
         async with app.router.lifespan_context(app), client as http:

@@ -58,8 +58,10 @@ To run it, copy `agent/.env.example` to `agent/.env`, fill it in, and set `AGENT
 |---|---|
 | `uv run uvicorn app.server:app --port 8000` | Starts the service |
 | `uv run pytest -n 8` | Tests with a scripted model, no Gemini requests |
-| `uv run python -m app.metrics [days]` | Live numbers: answers, times, topics, chats handed to a person |
+| `uv run python -m app.metrics [days]` | Live numbers: answers, answers per hour, times, topics, chats handed to a person, tokens and cost per model |
 | `uv run python -m app.trace [chat id]` | Shows each step of a chat |
+
+With `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in `agent/.env`, every chat turn also goes to [Langfuse](https://langfuse.com): each step with its time, model, tokens and tool calls, grouped by chat. Text is masked again before it is sent, the customer is named by a hash, and photos never go there. Tests and evals never send anything. Langfuse works out cost from its own price list; add the Gemini models there under Settings > Models if they are missing.
 
 Every limit is in `agent/app/config.py`. `AGENT_ENABLED=false` in `backend/.env` switches the assistant off.
 

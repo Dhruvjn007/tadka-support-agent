@@ -33,3 +33,4 @@
 | Playing and scoring are separate steps | A wrong expectation can be corrected without using up requests |
 | Durations and distances that no tool or fact contains are stopped, like prices | The assistant invented "5 to 7 working days" for card refunds |
 | Changes to orders already placed, notes to the kitchen, tips and account changes are said to be impossible in the chat | The app has none of these. The assistant offers a person instead |
+| Langfuse for chat traces, beside our own traces in MongoDB | It shows each step's time, tokens and cost without building a dashboard. Our own traces stay, so metrics and debugging work without it, and it is off unless keys are set |

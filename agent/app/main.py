@@ -21,6 +21,7 @@ from . import prompts
 from .config import Limits, Settings
 from .graph import Context, build_graph, is_shown, sender
 from .models import Backend, GeminiBackend, Models, ModelUnavailable
+from .observe import Observer
 from .shop import Shop, ShopError
 from .store import Store, now
 from .text import mask_personal, neutral
@@ -60,11 +61,13 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
         app.state.models = Models(backend or GeminiBackend(settings), settings, limits, app.state.store)
         saver = await asyncio.to_thread(MongoDBSaver, saver_client, settings.database)
         app.state.graph = build_graph(saver)
+        app.state.observer = Observer(settings)
         async with httpx.AsyncClient(
             base_url=settings.shop_api_url.rstrip("/") + "/", timeout=limits.tool_seconds, transport=shop_transport
         ) as http:
             app.state.http = http
             yield
+        app.state.observer.close()
         await client.close()
         saver_client.close()
 
@@ -198,7 +201,7 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
         store: Store = app.state.store
         context = Context(shop=shop, models=app.state.models, limits=limits, chat_id=chat_id)
         started, outcome, reply = time.monotonic(), "answered", None
-        config = {"configurable": {"thread_id": chat_id}, "recursion_limit": 60}
+        config = {"configurable": {"thread_id": chat_id}, "recursion_limit": 60} | app.state.observer.config(chat_id, user_id)
         try:
             yield event({"type": "chat", "chatId": chat_id})
             try:

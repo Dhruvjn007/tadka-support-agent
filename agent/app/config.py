@@ -14,6 +14,22 @@ class Settings(BaseSettings):
     shop_api_url: str = "http://localhost:5000/api"
     allowed_origins: str = "http://localhost:5173"
     photo_check_secret: str = ""  # shared with the shop API; empty switches photo checks off
+    # Langfuse, for traces, times, tokens and cost. Empty keys switch it off.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    langfuse_environment: str = "development"
+    # US dollars per million tokens, for the cost in app.metrics. 0 on the free tier.
+    main_model_input_price: float = 0
+    main_model_output_price: float = 0
+    small_model_input_price: float = 0
+    small_model_output_price: float = 0
+
+    def prices(self) -> dict[str, tuple[float, float]]:
+        return {
+            self.main_model: (self.main_model_input_price, self.main_model_output_price),
+            self.small_model: (self.small_model_input_price, self.small_model_output_price),
+        }
 
     def api_keys(self) -> list[str]:
         keys = [key.strip() for key in self.gemini_api_keys.split(",") if key.strip()]

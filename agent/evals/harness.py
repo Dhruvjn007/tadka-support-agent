@@ -222,7 +222,7 @@ class Shop:
 @asynccontextmanager
 async def running(backend=None, port: int = 5055, small_only: bool = False):
     """Yields the shop, a client for the agent, the agent app and the model backend."""
-    base = Settings()
+    base = Settings(langfuse_public_key="", langfuse_secret_key="")  # eval runs stay out of the live traces
     parts = urlsplit(base.mongo_uri)
     database = f"tadka_eval_{uuid.uuid4().hex[:8]}"
     env = os.environ | {
