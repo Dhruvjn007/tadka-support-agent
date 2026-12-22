@@ -118,3 +118,16 @@ async def test_the_next_key_is_used_when_one_reaches_its_daily_limit():
     assert rest_after_limit(RuntimeError("429 RESOURCE_EXHAUSTED per minute")) == 60
     assert rest_after_limit(ValueError("400")) is None
     assert Settings(gemini_api_key="solo", gemini_api_keys="", mongo_uri="x").api_keys() == ["solo"]
+
+
+def test_photo_set_is_well_formed():
+    from evals.photo_check import mistakes
+    from evals.photo_set import CASES
+
+    assert len({c.id for c in CASES}) == len(CASES)
+    assert all(c.path.exists() and c.reason in {"bad_quality", "damaged", "wrong_item", "missing_item"} for c in CASES)
+    credits = (CASES[0].path.parent / "CREDITS.md").read_text(encoding="utf-8")
+    assert all(c.photo in credits for c in CASES if not c.made)
+    fine = next(c for c in CASES if c.id == "fine-dal-bowl")
+    report = {"dish_match": "yes", "problem_visible": "yes", "edited": "yes"}
+    assert mistakes(fine, report) == ["problem_visible yes, expected no", "edited yes on a photo that was not edited"]

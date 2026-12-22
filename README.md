@@ -96,6 +96,23 @@ Latest scores, 23 December 2026, with both models:
 
 Known misses: "i put a cheese sandwich in my order but wanted 2" changes the cart without checking the order; "add 2 cokes, or else put them in my cart" asks first instead of adding them; "closest bakeries" names no shop.
 
+### Is the photo check any good?
+
+`agent/evals/photo_set.py` holds 55 refund requests, each with one photo and labels from looking at it. The 45 real photos come from Wikimedia Commons, uploaded before 2022 so they are not AI-made; [CREDITS.md](agent/evals/photos/CREDITS.md) names each author and licence. The other 10 were made from them on purpose: dark, blurred, too close, or with a defect pasted in. Where a careful person could answer either way, both answers count.
+
+`uv run python -m evals.photo_check NAME` asks both models; `--model small` or `--model main` asks one, and `--score` only scores saved answers.
+
+Latest scores, 23 December 2026, small model only (the main one had no requests left that day):
+
+| Part | Result |
+|---|---|
+| Requests answered right (dish, problem and editing, without the 5 edited photos) | 45 of 50 (90%) |
+| Problem "seen" where there is none | 2 of 20 |
+| Real photos called edited | 0 of 45 |
+| Photos edited on purpose that it noticed | 5 of 5. These edits are crude; careful edits and AI images will not be noticed |
+
+Misses: two pizzas with other toppings were called a different dish than a margherita or farmhouse (arguably fair); a browned pizza was called burnt; a dal was agreed to be "the wrong curry". The photo is one hint for the owner, never the decision.
+
 `.github/workflows/checks.yml` runs all tests, the replay and both site builds on every change, without a Gemini key.
 
 ## Found and fixed in the base code

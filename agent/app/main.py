@@ -40,6 +40,13 @@ class PhotoRequest(BaseModel):
     photos: list[Base64Bytes] = Field(min_length=1, max_length=3)
 
 
+def photo_messages(body: PhotoRequest) -> list:
+    """What the model is asked about a refund request's photos. The photo evals use it too."""
+    facts = {"dishes": body.dishes, "reason": body.reason, "customer_wrote": mask_personal(body.description)}
+    images = [{"type": "image", "base64": base64.b64encode(photo).decode(), "mime_type": "image/jpeg"} for photo in body.photos]
+    return [SystemMessage(prompts.PHOTO), HumanMessage([{"type": "text", "text": json.dumps(facts, ensure_ascii=False)}, *images])]
+
+
 def create_app(settings: Settings, limits: Limits, backend: Backend | None = None, shop_transport=None) -> FastAPI:
     keys = max(1, len(settings.api_keys()))
     limits = limits.model_copy(update={"gemini_requests_per_day": limits.gemini_requests_per_day * keys})
@@ -178,13 +185,8 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
         except ValidationError as error:
             raise HTTPException(400, "Invalid request") from error
 
-        facts = {"dishes": body.dishes, "reason": body.reason, "customer_wrote": mask_personal(body.description)}
-        images = [
-            {"type": "image", "base64": base64.b64encode(photo).decode(), "mime_type": "image/jpeg"} for photo in body.photos
-        ]
-        question = HumanMessage([{"type": "text", "text": json.dumps(facts, ensure_ascii=False)}, *images])
         try:
-            report, model = await app.state.models.look([SystemMessage(prompts.PHOTO), question])
+            report, model = await app.state.models.look(photo_messages(body))
         except ModelUnavailable as error:
             raise HTTPException(503, "The photos could not be checked now") from error
         return report.model_dump() | {"description": neutral(report.description), "model": model}
