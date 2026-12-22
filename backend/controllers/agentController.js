@@ -31,7 +31,7 @@ const searchMenu = handle(async (req, res) => {
   const maxPrice = Number(req.query.maxPrice) || Infinity;
   const cheapestFirst = req.query.sort === "price";
   const [foods, restaurants, cities] = await Promise.all([
-    foodModel.find({ active: true }).lean(),
+    foodModel.find({ active: true }).sort({ name: 1, _id: 1 }).lean(), // the same order every time
     restaurantModel.find({ active: true }).lean(),
     cityModel.find().lean(),
   ]);
