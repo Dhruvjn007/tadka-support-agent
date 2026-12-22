@@ -1,0 +1,80 @@
+.admin-navbar{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 4%;
+  background: linear-gradient(120deg, var(--nav-color-one), var(--nav-color-two));
+  border-bottom: 1px solid var(--panel-border);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  height: var(--nav-height);
+  backdrop-filter: blur(8px);
+}
+
+.nav-left{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo{
+  width: 120px;
+}
+
+.brand{
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+.brand-top{
+  font-weight: 800;
+  font-size: 15px;
+}
+.brand-sub{
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.nav-right{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill-btn{
+  border: 1px solid var(--panel-border);
+  background: var(--panel-color);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+  transition: all .2s ease;
+}
+.pill-btn.ghost{
+  background: rgba(255,255,255,0.05);
+}
+.pill-btn:hover{
+  filter: brightness(1.05);
+  box-shadow: 0 8px 18px rgba(0,0,0,0.2);
+}
+.pill-btn:active{
+  transform: translateY(1px);
+}
+
+.logout-btn{
+  border: 1px solid rgba(255,255,255,0.18);
+  background: linear-gradient(180deg, var(--accent), #f87171);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: 800;
+  box-shadow: 0 6px 14px rgba(0,0,0,.35);
+}
+.logout-btn:hover{ filter: brightness(1.03); }
+.logout-btn:active{ transform: translateY(1px); }

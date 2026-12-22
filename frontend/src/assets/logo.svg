@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 192" role="img" aria-label="Tadka">
+  <g transform="translate(24 36)">
+    <path d="M4 62h104c0 31-23 52-52 52S4 93 4 62z" fill="#ff6347"/>
+    <rect x="104" y="60" width="38" height="12" rx="6" fill="#ff6347"/>
+    <path d="M56 4c18 18 24 27 24 36a24 24 0 0 1-48 0c0-7 4-13 10-19 1 6 4 9 7 10 1-9 1-17 7-27z" fill="#f59e0b"/>
+  </g>
+  <text x="180" y="132" font-family="'Be Vietnam Pro','Segoe UI',Arial,sans-serif" font-size="92" font-weight="800" fill="#ff6347">tadka</text>
+</svg>

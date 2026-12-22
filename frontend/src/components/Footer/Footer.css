@@ -1,0 +1,92 @@
+
+.footer--dark{
+  background: linear-gradient(180deg, #1d1d1f 0%, #262628 100%);
+  color: #e7e7e7;
+}
+
+
+.footer{
+  padding: 28px 0 26px;
+  margin-top: 48px;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+
+
+.footer-content{
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+  max-width: 1250px;
+  width: 94%;
+  margin: 0 auto;
+}
+
+
+.footer-col{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.footer-col:nth-child(2){
+  align-items: center;
+  text-align: center;
+}
+.footer-col:last-child{
+  align-items: flex-end;
+  text-align: right;
+}
+
+.footer-logo{
+  width: 132px; height: auto; display: block;
+  filter: none;
+}
+
+.footer-note{ margin: 0; color: #cfd2d7; font-size: 14px; }
+.footer-note-strong{ margin: 0; color: #ffffff; font-weight: 800; font-size: 14px; }
+
+/* Social */
+.footer-social{ display: inline-flex; align-items: center; gap: 12px; margin-top: 6px; }
+.footer-social img{
+  width: 28px; height: 28px; display:block; cursor:pointer;
+  filter: none;
+  transition: transform .08s ease, filter .2s ease;
+}
+.footer-social img:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+
+/* Titles + list */
+.footer-title{
+  margin: 6px 0 8px 0;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: .3px;
+}
+.footer-list{
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+}
+.footer-list li, .footer-list a{
+  color: #d6d8dd; text-decoration: none; font-size: 14px;
+}
+.footer-list a:hover{ text-decoration: underline; }
+
+/* Divider + copy */
+.footer-divider{
+  border: 0; height: 1px;
+  background: rgba(255,255,255,.08);
+  max-width: 1250px;
+  width: 94%;
+  margin: 16px auto 10px;
+}
+.footer-copy{
+  margin: 0; text-align: center; color: #bfc3c9; font-size: 12px;
+}
+
+/* Responsive */
+@media (max-width: 900px){
+  .footer-content{ grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px){
+  .footer-content{ grid-template-columns: 1fr; gap: 12px; }
+  .footer{ padding: 22px 16px 20px; }
+}
