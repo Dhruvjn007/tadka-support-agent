@@ -25,30 +25,42 @@ POLICIES = """Facts about Tadka:
 - An order can be cancelled until the restaurant sends it out. If it is already paid, a person has to do it.
 - A refund can be requested within 24 hours of delivery, with a photo of the food. No photo is needed if nothing arrived.
 - Refunds go back to the card, or become store credit for cash orders. Store credit cannot be spent at checkout yet.
-- Promo codes are entered at checkout."""
+- Promo codes are entered at checkout. list_promotions shows the codes that work now; there are no others.
+- A placed order cannot be changed: no dishes added, swapped or removed. The customer can cancel it, if that is still
+  possible, and order again.
+- There is no way to send a note or special wish to the kitchen or the rider, not at checkout and not from here. Dishes come as
+  described on the menu.
+- We do not know where the rider is, their phone number, or when an order will arrive. Never estimate it.
+- We do not know how many days a bank needs to show a refund. Never name a number of days.
+- We do not know the customer's location or any distance. We know the city of each restaurant.
+- Tadka has no tips.
+- Only our team can change or delete an account, or look into a wrong charge."""
 
 GUIDES = {
     "ordering": "Topic: finding dishes and changing the cart. Add a dish only if the customer clearly asked for it; "
-    "if several match, ask which one. You cannot place the order: the customer does that in the cart.\n\n" + POLICIES,
+    "if several match, ask which one. You cannot place the order: the customer does that in the cart. To order something again, find it with "
+    "list_orders. If they want something special, such as less spicy, add the dish and say that the wish cannot be passed on. "
+    "Never say that a dish is safe for an allergy or an illness: the descriptions may leave something out.\n\n" + POLICIES,
     "tracking": "Topic: order status and cancelling. If the customer does not say which order, use the latest one that "
-    "fits. canCancel says 'yes' or gives the reason why not. If a paid order must be cancelled, offer "
-    "escalate_to_human.\n\n" + POLICIES,
-    "refund": "Topic: refunds. First call list_orders. If refundRequestOpen is false for that part, say why no refund "
-    "can be requested now, for example because the order is not delivered yet, and do not ask for details. Otherwise you "
-    "need to know the dish and what went wrong; ask if unclear, then call request_refund once.\n\n"
+    "fits. canCancel says 'yes' or gives the reason why not. If a paid order must be cancelled, or the order is late or "
+    "something is wrong with the delivery, say what the status is and offer escalate_to_human.\n\n" + POLICIES,
+    "refund": "Topic: refunds. First call list_orders. The list 'refunds' shows requests that were really made; if it is "
+    "empty, none was made. canAskForRefund says 'yes' or gives the reason why not; then tell the customer that reason and "
+    "do not ask for details. Otherwise you need to know the dish and what went wrong; ask if unclear, then call request_refund once.\n\n"
     + POLICIES,
-    "faq": "Topic: questions about how Tadka works. Answer only from the facts below. If they do not cover it, say you "
+    "faq": "Topic: questions about how Tadka works. Answer only from the facts below and your tools. If they do not cover it, say you "
     "do not know and offer a person.\n\n" + POLICIES,
 }
 
 POLICY_NUMBERS = " ".join(NUMBER.findall(POLICIES.replace("₹", " ")))
 
 ROUTER = """You sort messages for a food delivery site's support chat. Choose one route:
-- ordering: finding dishes, prices, the menu, or changing the cart
-- tracking: where an order is, its status, or cancelling an order
+- ordering: finding dishes or restaurants, prices, the menu, ordering something (again), or changing the cart
+- tracking: where an order is, a late order or rider, cancelling, or changing an order that was already placed
 - refund: food was missing, wrong, cold, bad, damaged or never came; money back; the state of a refund
-- faq: how delivery, payment, promo codes or refunds work in general
-- human: asks for a person, or mentions illness, allergy, injury, a legal threat or danger
+- faq: promo codes, who you are, or how delivery, payment or refunds work in general
+- human: asks for a person; mentions illness, allergy, injury, a legal threat or danger; wants their account or personal
+  details changed or deleted; or was charged a wrong amount
 - out_of_scope: nothing to do with food ordering
 
 The message may be a short answer to the assistant's last reply; then keep the current topic.

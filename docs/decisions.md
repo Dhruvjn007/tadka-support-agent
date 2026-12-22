@@ -29,3 +29,7 @@
 | The suggestion to the owner comes from rules and never says "reject" | It is predictable, and turning a customer down needs a person's judgement |
 | The owner sees an AI summary of the chat, not the chat | It may contain things about other restaurants. Admins see the last 12 messages of a handed-over chat |
 | Admins answer support tickets, owners do not | A ticket can be about any restaurant or about personal matters |
+| Conversations are scored by code from database state, tools and required facts | It is repeatable, costs nothing, and a model judge would need checking itself |
+| Playing and scoring are separate steps | A wrong expectation can be corrected without using up requests |
+| Durations and distances that no tool or fact contains are stopped, like prices | The assistant invented "5 to 7 working days" for card refunds |
+| Changes to orders already placed, notes to the kitchen, tips and account changes are said to be impossible in the chat | The app has none of these. The assistant offers a person instead |

@@ -40,6 +40,10 @@ class remove_from_cart(Tool):
     quantity: int = Field(default=1, ge=1, le=5)
 
 
+class list_promotions(Tool):
+    """List the promo codes that work now and what each would do for the customer's cart."""
+
+
 class list_orders(Tool):
     """List the customer's five latest orders with status, dishes, refunds and what is still possible."""
 
@@ -91,10 +95,10 @@ class switch_topic(Tool):
 
 SHARED = [escalate_to_human, switch_topic]
 TOOLS = {
-    "ordering": [search_menu, get_cart, add_to_cart, remove_from_cart, *SHARED],
+    "ordering": [search_menu, get_cart, add_to_cart, remove_from_cart, list_promotions, list_orders, *SHARED],
     "tracking": [list_orders, track_order, cancel_order, *SHARED],
     "refund": [list_orders, track_order, request_refund, *SHARED],
-    "faq": [search_menu, *SHARED],
+    "faq": [search_menu, list_promotions, *SHARED],
 }
 
 PROGRESS = {
@@ -102,6 +106,7 @@ PROGRESS = {
     "get_cart": "Checking your cart",
     "add_to_cart": "Updating your cart",
     "remove_from_cart": "Updating your cart",
+    "list_promotions": "Looking for promo codes",
     "list_orders": "Looking up your orders",
     "track_order": "Checking your order",
     "cancel_order": "Checking if it can be cancelled",
@@ -133,6 +138,8 @@ async def run_tool(shop: Shop, args: BaseModel, chat_id: str, transcript: list[d
             return await _change_cart(shop, "add", args)
         case remove_from_cart():
             return await _change_cart(shop, "remove", args)
+        case list_promotions():
+            return await shop.read("/promotions")
         case list_orders():
             return await shop.read("/orders")
         case track_order():

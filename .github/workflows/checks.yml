@@ -1,0 +1,72 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services: &mongo
+      mongo:
+        image: mongo:8
+        ports: ["27017:27017"]
+    env: &mongo-uri
+      MONGO_URI: mongodb://localhost:27017/tadka
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  # No Gemini key is used here: the unit tests have a scripted model, and the replay uses recorded answers.
+  assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: *mongo
+    env: *mongo-uri
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci
+        working-directory: backend
+      - run: uv sync --locked
+        working-directory: agent
+      - run: uv run ruff check .
+        working-directory: agent
+      - run: uv run pytest -n 4
+        working-directory: agent
+      - name: Recorded conversations and safety rules
+        run: uv run python -m evals.replay
+        working-directory: agent
+
+  sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        site: [frontend, admin]
+    defaults:
+      run:
+        working-directory: ${{ matrix.site }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: "${{ matrix.site }}/package-lock.json" }
+      - run: npm ci
+      - run: npx eslint . --ext js,jsx
+      - run: npm run build

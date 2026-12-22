@@ -49,6 +49,15 @@ def test_false_replies_are_caught(reply):
     assert reply_problem(reply, FACTS, "40")
 
 
+@pytest.mark.parametrize(("reply", "known"), [
+    ("Card refunds take 5 to 7 working days.", False), ("Aam taur par 5-7 din lagte hain.", False),
+    ("The rider arrives in 12 minutes.", False), ("It is 3 km away.", False),
+    ("You can ask within 24 hours.", True), ("You ordered it 35 minutes ago.", True), ("You waited 50 minutes, sorry.", True),
+])
+def test_invented_times_and_distances_are_caught(reply, known):
+    assert (reply_problem(reply, FACTS, "24 50") is None) == known
+
+
 def test_real_statuses_can_be_reported():
     assert reply_problem("It was cancelled.", '{"status": "Cancelled"}') is None
     assert reply_problem("₹149 was refunded.", '{"status": "refunded", "refundedAmount": 149}') is None

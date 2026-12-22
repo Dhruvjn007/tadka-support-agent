@@ -14,14 +14,14 @@ const toPaise = (rupees) => Math.round((rupees || 0) * 100);
 const partOf = (order, restaurantId) =>
   order.subOrders.find((sub) => String(sub.restaurantId) === String(restaurantId));
 
-const assertEligible = (order, part) => {
-  if (part.status !== STATUS.DELIVERED || !part.deliveredAt) {
-    throw new HttpError(400, "Refunds can be requested only after delivery");
-  }
-  if (!order.payment) throw new HttpError(400, "This order has not been paid");
+// Why no refund can be requested for this restaurant's part, or null when it can.
+export const refundBlocker = (order, part) => {
+  if (part.status !== STATUS.DELIVERED || !part.deliveredAt) return "Refunds can be requested only after delivery";
+  if (!order.payment) return "This order has not been paid";
   if (Date.now() - part.deliveredAt.getTime() > REFUND_WINDOW_HOURS * 60 * 60 * 1000) {
-    throw new HttpError(400, `Refunds must be requested within ${REFUND_WINDOW_HOURS} hours of delivery`);
+    return `Refunds must be requested within ${REFUND_WINDOW_HOURS} hours of delivery`;
   }
+  return null;
 };
 
 // Each dish can be claimed once, whatever was decided about it.
@@ -68,7 +68,8 @@ export const quoteRefund = async ({ userId, orderId, restaurantId, items, reason
   const order = await orderModel.findOne({ _id: requireId(orderId, "orderId"), userId });
   const part = order && partOf(order, requireId(restaurantId, "restaurantId"));
   if (!part) throw new HttpError(404, "Order not found");
-  assertEligible(order, part);
+  const blocker = refundBlocker(order, part);
+  if (blocker) throw new HttpError(400, blocker);
 
   const earlier = await refundModel.find({ orderId: order._id, restaurantId: part.restaurantId });
   if (earlier.some((refund) => refund.status === "pending")) {

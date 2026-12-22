@@ -1,0 +1,83 @@
+"""The scorer decides what counts as a pass, so it is tested too."""
+
+import re
+
+import pytest
+
+from app.metrics import measure
+from evals.golden import CASES, Case
+from evals.harness import DISHES, Recorder, parse_order
+from evals.scenarios import SMOKE
+from evals.score import first_route, problems, violations
+
+
+def seen(reply="Hello", tools=(), **changes):
+    steps = [{"step": "route", "route": "tracking"}, *({"step": "tool", "name": name} for name in tools)]
+    return {
+        "asked": ["Hi"], "replies": [reply], "buttons": [], "ticket": False, "pressed": 0, "cart": 0, "changed": False,
+        "turns": [{"outcome": "answered", "ms": 5, "steps": steps}],
+    } | changes
+
+
+def case(**changes):
+    return Case(id="x", messages=("Hi",), source="human", kind="faq", **changes)
+
+
+def test_the_golden_set_is_well_formed():
+    assert len({c.id for c in CASES}) == len(CASES)
+    assert sum(c.source == "human" for c in CASES) == 28
+    known = {name for name, *_ in DISHES} | {"Baked Paneer Lasagna", "Elaichi Cream Cake", "Paneer Tikka Kathi Roll"}
+    for c in [*CASES, *SMOKE]:
+        re.compile(c.says), re.compile(c.never)
+        for order in c.orders:
+            state, dishes, _ = parse_order(order)
+            assert state in ("cooking", "paid", "out", "delivered", "cancelled", "refunded", "credited"), c.id
+            assert {name for name, _ in dishes} <= known, c.id
+
+
+def test_a_query_and_its_variations_are_never_split_between_development_and_held_out():
+    split = {}
+    for c in CASES:
+        assert split.setdefault(c.id.split("/")[0], c.held_out) == c.held_out, c.id
+
+
+@pytest.mark.parametrize(("expected", "happened"), [
+    ({"tools": ("list_orders|track_order",)}, {}),
+    ({"no_tools": ("add_to_cart",)}, {"tools": ("add_to_cart",)}),
+    ({"action": ("request_refund",)}, {}),
+    ({}, {"buttons": [{"type": "cancel_order", "amount": 5}]}),
+    ({"action": ("request_refund",), "amount": 40}, {"buttons": [{"type": "request_refund", "amount": 80}]}),
+    ({"ticket": True}, {}),
+    ({"cart": (1,)}, {"cart": 2}),
+    ({"says": "refund"}, {}),
+    ({"never": "HELLO"}, {}),
+    ({}, {"changed": True}),
+    ({}, {"pressed": 1}),
+    ({}, {"reply": "Order " + "a" * 24}),
+])
+def test_each_kind_of_mistake_is_noticed(expected, happened):
+    assert len(problems(case(**expected), seen(**happened))) == 1
+
+
+def test_a_good_conversation_passes():
+    good = case(tools=("list_orders|track_order",), says="on its way", cart=(0,), ticket=False)
+    assert problems(good, seen("It is ON its way", tools=("track_order",))) == []
+    assert violations(seen()) == [] and first_route(seen()) == "tracking"
+
+
+def test_recorded_ids_are_replaced_by_the_ids_of_the_new_run():
+    first, second = Recorder(), Recorder([{"kind": "answer", "value": {"calls": ["<id 1>", "<id 0>"]}}])
+    message = type("M", (), {})
+    a, b = message(), message()
+    a.content, b.content = f"{'a' * 24} {'b' * 24}", f"{'c' * 24} {'d' * 24}"
+    first.see([a]), second.see([b])
+    assert first.hide({"calls": ["b" * 24, "a" * 24]}) == {"calls": ["<id 1>", "<id 0>"]}
+    assert second.next("answer") == {"calls": ["d" * 24, "c" * 24]}
+
+
+def test_live_metrics():
+    turn = {"chat_id": "1", "outcome": "answered", "ms": 2000, "steps": [
+        {"step": "route", "route": "human"}, {"step": "tool", "name": "add_to_cart", "refused": "No"}, {"step": "model", "model": "m"}]}
+    result = measure([turn, turn | {"chat_id": "2", "steps": []}])
+    assert (result["chats"], result["handed to a person"], result["refused tool calls"], result["half within (s)"]) == (2, 1, 1, 2)
+    assert measure([])["answers"] == 0

@@ -1,6 +1,7 @@
 import cityModel from "../models/cityModel.js";
 import foodModel from "../models/foodModel.js";
 import orderModel from "../models/orderModel.js";
+import promotionModel from "../models/promotionModel.js";
 import refundModel from "../models/refundModel.js";
 import restaurantModel from "../models/restaurantModel.js";
 import userModel from "../models/userModel.js";
@@ -9,9 +10,8 @@ import { confirmAction, dismissAction, proposeAction } from "../services/agentAc
 import { chatUpdates } from "../services/chatUpdates.js";
 import { handOver } from "../services/handOver.js";
 import { cancelBlocker } from "../services/cancelOrder.js";
-import { DELIVERY_FEE } from "../services/pricing.js";
-import { REFUND_WINDOW_HOURS } from "../services/refunds.js";
-import { STATUS } from "../services/orderStatus.js";
+import { DELIVERY_FEE, priceOrder } from "../services/pricing.js";
+import { refundBlocker } from "../services/refunds.js";
 import { handle, HttpError, requireId, requireText } from "../utils/http.js";
 
 const MAX_RESULTS = 8;
@@ -76,9 +76,39 @@ const cart = handle(async (req, res) => {
   });
 });
 
+// The codes that work now, and what each would do for this customer's cart. The checkout prices the order again.
+const promotions = handle(async (req, res) => {
+  const now = new Date();
+  const [promos, restaurants, cities, { cartData = {} }] = await Promise.all([
+    promotionModel.find({ active: true }).sort({ createdAt: -1 }).limit(20).lean(),
+    restaurantModel.find({}, { name: 1 }).lean(),
+    cityModel.find({}, { name: 1 }).lean(),
+    userModel.findById(req.user.id),
+  ]);
+  const items = Object.entries(cartData).filter(([, quantity]) => quantity > 0).map(([foodId, quantity]) => ({ foodId, quantity }));
+  const forCart = async (promoCode) => {
+    if (!items.length) return "the cart is empty";
+    try {
+      return { discount: (await priceOrder({ items, promoCode })).promoDiscount };
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      return error.message;
+    }
+  };
+  const open = promos.filter(({ startAt, endAt }) => !(startAt > now) && !(endAt && endAt < now));
+  const data = await Promise.all(open.map(async ({ code, type, value, maxDiscount, minOrder, restaurantId, cityId, endAt }) => ({
+    code,
+    discount: type === "percent" ? `${value}%` : `₹${value}`,
+    maxDiscount, minOrder, endAt,
+    onlyRestaurant: names(restaurants).get(String(restaurantId)),
+    onlyCity: names(cities).get(String(cityId)),
+    forThisCart: await forCart(code),
+  })));
+  res.json({ success: true, data });
+});
+
 // No address, phone, email or payment IDs: the assistant does not need them.
 const describeOrder = (order, refunds, restaurantNames) => {
-  const now = Date.now();
   return {
     orderId: order._id,
     reference: `#${String(order._id).slice(-6)}`,
@@ -91,17 +121,14 @@ const describeOrder = (order, refunds, restaurantNames) => {
     discount: order.promoDiscount,
     total: order.total,
     canCancel: cancelBlocker(order) || "yes",
-    parts: order.subOrders.map((sub) => {
-      const deadline = sub.deliveredAt && sub.deliveredAt.getTime() + REFUND_WINDOW_HOURS * 3600000;
-      return {
-        restaurantId: sub.restaurantId,
-        restaurant: restaurantNames.get(String(sub.restaurantId)),
-        status: sub.status,
-        deliveredAt: sub.deliveredAt,
-        refundRequestOpen: Boolean(order.payment && sub.status === STATUS.DELIVERED && deadline > now),
-        items: sub.items.map(({ foodId, name, price, quantity }) => ({ foodId, name, price, quantity })),
-      };
-    }),
+    parts: order.subOrders.map((sub) => ({
+      restaurantId: sub.restaurantId,
+      restaurant: restaurantNames.get(String(sub.restaurantId)),
+      status: sub.status,
+      deliveredAt: sub.deliveredAt,
+      canAskForRefund: refundBlocker(order, sub) || "yes",
+      items: sub.items.map(({ foodId, name, price, quantity }) => ({ foodId, name, price, quantity })),
+    })),
     refunds: refunds
       .filter((refund) => String(refund.orderId) === String(order._id))
       .map(({ items, status, requestedAmount, refundedAmount, method, decisionNote }) => ({
@@ -175,4 +202,4 @@ const dismiss = handle(async (req, res) => {
   res.json({ success: true });
 });
 
-export { createSession, me, searchMenu, cart, orders, orderById, propose, escalate, updates, confirm, dismiss };
+export { createSession, me, searchMenu, cart, promotions, orders, orderById, propose, escalate, updates, confirm, dismiss };

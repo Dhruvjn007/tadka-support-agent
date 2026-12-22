@@ -41,6 +41,24 @@ async def test_false_claims_never_reach_the_customer(start):
         assert "5000" not in str(chat.events)
 
 
+async def test_the_best_code_is_looked_up_not_guessed(start):
+    script = (("list_promotions", {}), "WELCOME10 gives 10% off from ₹199. Enter it at checkout.")
+    async with start(model=FakeModel(*script, route="faq")) as chat:
+        assert "WELCOME10" in await chat.say("which is the best coupon for me.")
+        assert chat.shop.count("/promotions") == 1
+
+
+async def test_health_problems_always_reach_a_person(start):
+    for text in ("There was a piece of glass in it", "my throat feels tight", "I am bleeding"):
+        async with start("Never asked") as chat:
+            assert "112" in await chat.say(text) and chat.shop.count("/escalate") == 1
+            assert chat.model.routed == 0, "works without any model"
+    async with start(model=FakeModel("Never asked", route="human")) as chat:
+        assert "112" in await chat.say("i have onion allergy still there are onions in the pizza")
+        assert chat.shop.count("/escalate") == 1
+        assert "112" not in await chat.say("delete my account")
+
+
 async def test_ids_must_come_from_an_earlier_result(start):
     async with start(TRACK, "Which order?") as chat:
         await chat.say("Where is my order?")

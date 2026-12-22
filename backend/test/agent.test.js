@@ -90,6 +90,39 @@ test("menu search and cart totals", async () => {
   assert.equal((await call(t.asha, "GET", "/cart")).body.data.total, 189);
 });
 
+test("the assistant sees only codes that work now, and what they do for this cart", async () => {
+  const { Promo } = t;
+  const day = 24 * 60 * 60 * 1000;
+  await Promo.create([
+    { code: "TEN", type: "percent", value: 10, minOrder: 200 },
+    { code: "PAUSED", type: "amount", value: 50, active: false },
+    { code: "OVER", type: "amount", value: 50, endAt: new Date(Date.now() - day) },
+    { code: "SOON", type: "amount", value: 50, startAt: new Date(Date.now() + day) },
+    { code: "CAKES", type: "amount", value: 50, restaurantId: t.sweets._id },
+  ]);
+  const user = await t.User.create({ name: "Promo", email: "promo@example.test", password: "x", cartData: {} });
+  const codes = async () => new Map((await call(user, "GET", "/promotions")).body.data.map((promo) => [promo.code, promo]));
+  assert.deepEqual([...(await codes()).keys()].sort(), ["CAKES", "TEN"]);
+  assert.equal((await codes()).get("TEN").forThisCart, "the cart is empty");
+  await call(user, "POST", "/cart/add", { itemId: t.roll._id });
+  const one = await codes();
+  assert.equal(one.get("TEN").forThisCart, "Minimum order is ₹200");
+  assert.equal(one.get("CAKES").forThisCart, "This promo code is not valid for these dishes");
+  assert.equal(one.get("CAKES").onlyRestaurant, t.sweets.name);
+  await call(user, "POST", "/cart/add", { itemId: t.roll._id });
+  assert.deepEqual((await codes()).get("TEN").forThisCart, { discount: 29.8 });
+});
+
+test("it is told whether a refund can be asked for, or why not", async () => {
+  const { order } = await t.order(t.asha, [[t.roll, 1]]);
+  const state = async () => (await call(t.asha, "GET", `/orders/${order._id}`)).body.data.parts[0].canAskForRefund;
+  assert.match(await state(), /only after delivery/);
+  await setStatus(order, "Delivered");
+  assert.equal(await state(), "yes");
+  await t.Order.updateOne({ _id: order._id }, { "subOrders.0.deliveredAt": new Date(Date.now() - 25 * 60 * 60 * 1000) });
+  assert.match(await state(), /within 24 hours/);
+});
+
 test("cancelling needs the customer's own confirmation, and works once", async () => {
   const { order } = await t.order(t.asha, [[t.roll, 1]]);
   const action = (await call(t.asha, "POST", "/propose/cancel", { orderId: order._id })).body.data;

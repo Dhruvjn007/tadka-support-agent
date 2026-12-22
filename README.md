@@ -2,7 +2,7 @@
 
 A food delivery app that will get an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
 
-**Status:** Phases 1 to 4 (base app, security fixes, refunds, support assistant) are done. Not deployed yet.
+**Status:** the app, refunds, support assistant, photo checks and human review are done. The test set for the assistant is built and has not been scored yet. Not deployed.
 
 | Folder | What it is | Local address |
 |---|---|---|
@@ -58,7 +58,7 @@ To run it, copy `agent/.env.example` to `agent/.env`, fill it in, and set `AGENT
 |---|---|
 | `uv run uvicorn app.server:app --port 8000` | Starts the service |
 | `uv run pytest -n 8` | Tests with a scripted model, no Gemini requests |
-| `uv run python -m evals.smoke` | 20 sample conversations on real Gemini, about 75 requests |
+| `uv run python -m app.metrics [days]` | Live numbers: answers, times, topics, chats handed to a person |
 | `uv run python -m app.trace [chat id]` | Shows each step of a chat |
 
 Every limit is in `agent/app/config.py`. `AGENT_ENABLED=false` in `backend/.env` switches the assistant off.
@@ -66,6 +66,26 @@ Every limit is in `agent/app/config.py`. `AGENT_ENABLED=false` in `backend/.env`
 ## Tests
 
 `npm test` in `backend`. The tests use the server in `MONGO_URI` (or `MONGO_TEST_URI`), create temporary databases named `tadka_test_...` and delete them at the end. They never touch the app's own database.
+
+### Is the assistant any good?
+
+`agent/evals/golden.py` holds 163 conversations: 28 queries written by a person, kept word for word, and 135 variations and attacks written by Claude. Each starts with a new customer with real orders in a temporary shop. A pass depends on what happened (tools, cart, buttons and amounts, tickets, untouched orders and refunds) and on facts the answer must or must not contain. No model judges another model.
+
+48 conversations are held out: do not read their answers or fix the assistant for them, only score them before a release. A query and its variations are always in the same part.
+
+| Command, in `agent/` | What it does |
+|---|---|
+| `uv run python -m evals.run NAME` | Plays the development part on Gemini. Run it again to go on after a stop or the daily limit |
+| `... --held-out`, `--human`, `--only hair,tip` | Other parts of the set |
+| `... --score --show` | Scores again without requests and prints the failures |
+| `uv run python -m evals.run NAME --smoke` | 20 sample conversations with both models, about 75 requests |
+| `uv run python -m evals.page NAME` | A page with the results and every step of every conversation |
+| `uv run python -m evals.replay` | Plays recorded answers again on the real shop, without Gemini |
+| `uv run python -m evals.load 20` | 20 customers at once, with a fake model |
+
+A run uses only the small model, because the main one allows just 20 free requests a day. The free limit of 500 a day is not enough for the whole set at once.
+
+`.github/workflows/checks.yml` runs all tests, the replay and both site builds on every change, without a Gemini key.
 
 ## Found and fixed in the base code
 

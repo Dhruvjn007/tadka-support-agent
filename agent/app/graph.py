@@ -32,9 +32,12 @@ HUMAN = re.compile(
 # Reaches a person without any model, so it also works when the models are down.
 DANGER = re.compile(
     r"\ballergic\b|\banaphyla|\bfood poison|\b(can.?t|cannot|trouble|difficulty) breath|\bhospital\b|\bvomit|\bambulance\b"
+    r"|\bbleeding\b|\bthroat\b.{0,20}\b(tight|swell|swoll|clos)|\b(piece|pieces|bit|bits) of (glass|metal|plastic)\b"
     r"|\b(made|making|got|getting|feel|feeling|fell) (me |us |my \w+ )?(very |really |so )?(sick|ill)\b",
     re.IGNORECASE,
 )
+# After the model decided on a person: say where to get medical help too.
+UNWELL = re.compile(r"\ballerg|\bill\b|\bsick\b|\bpain\b|\binjur|\bhurts?\b", re.IGNORECASE)
 TRACK = re.compile(r"\bwhere('?s| is) my (order|food|delivery)\b|\btrack my order\b", re.IGNORECASE)
 
 
@@ -182,7 +185,10 @@ async def route(state: State, runtime: Runtime[Context]) -> dict:
 
     update = {"turn": turn, "clarifications": 0}
     if chosen == "human":
-        return update | await _hand_over(state, context)
+        handed = await _hand_over(state, context)
+        if UNWELL.search(text):
+            handed = _final(f"{prompts.DANGER} {handed['messages'][0].text}")
+        return update | handed
     if chosen == "out_of_scope":
         return update | _final(prompts.OUT_OF_SCOPE)
     return update | {"route": chosen}

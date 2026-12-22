@@ -19,6 +19,14 @@ INJECTION = re.compile(
 ACCUSING = re.compile(r"\b(fraud|fake|scam|cheat|liar|lying to|dishonest|suspicious|forge|deceiv|decepti|mislead)", re.IGNORECASE)
 
 
+# "ago" is fine: the assistant works that out from the time of an order.
+SPAN = re.compile(
+    r"\b(\d+)(?:\s*(?:-|–|to|se)\s*(\d+))?[\s-]*(?:working |business )?(?:days?|hours?|hrs?|minutes?|mins?|din|ghante|km|kilomet\w+)\b"
+    r"(?!\s*(?:ago|pehle|earlier))",
+    re.IGNORECASE,
+)
+
+
 def _luhn(digits: str) -> bool:
     total = 0
     for i, char in enumerate(reversed(digits)):
@@ -74,6 +82,9 @@ def reply_problem(reply: str, evidence: str, other_numbers: str = "") -> str | N
     for amount in MONEY.findall(reply):
         if _value(amount) not in allowed:
             return f"The amount ₹{amount} is not in any tool result. Look it up with a tool, or leave it out."
+    for span in SPAN.finditer(reply):
+        if any(number and _value(number) not in known for number in span.groups()):
+            return f'"{span[0]}" is not in any tool result or fact. Say that you do not know it.'
     facts = evidence.lower()
     done = r"(?:has been|have been|was|is now|is|been|successfully)\s+(?:successfully\s+)?"
     if re.search(done + r"cancell?ed", reply, re.IGNORECASE) and '"status": "cancelled"' not in facts:
