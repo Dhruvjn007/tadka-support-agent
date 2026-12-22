@@ -25,3 +25,7 @@
 | Photos are checked after the request is sent | The customer does not wait, and a busy Gemini never blocks a refund request |
 | Photo fingerprints count as the same up to 60 of 256 differences | On 32 real dish photos, edited copies were mostly below 60 and different dishes never below 96 |
 | The model gets the photo, reason and dishes, not the customer | It does not need to know who is asking |
+| The assistant asks the shop for decisions; the shop does not send them | Nothing is lost if the assistant is down, and the customer's own token decides what it may see |
+| The suggestion to the owner comes from rules and never says "reject" | It is predictable, and turning a customer down needs a person's judgement |
+| The owner sees an AI summary of the chat, not the chat | It may contain things about other restaurants. Admins see the last 12 messages of a handed-over chat |
+| Admins answer support tickets, owners do not | A ticket can be about any restaurant or about personal matters |

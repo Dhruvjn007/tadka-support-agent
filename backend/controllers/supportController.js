@@ -1,5 +1,6 @@
 import orderModel from "../models/orderModel.js";
 import supportTicketModel from "../models/supportTicketModel.js";
+import { addCustomerMessage } from "../services/handOver.js";
 import { handle, HttpError, requireId, requireText } from "../utils/http.js";
 
 // Admins see every ticket, everyone else only their own.
@@ -23,20 +24,24 @@ const listTickets = handle(async (req, res) => {
   const filter = visibleTo(req.user);
   if (req.query.status) filter.status = String(req.query.status);
   if (req.user.role === "admin" && req.query.userId) filter.userId = requireId(req.query.userId, "userId");
-  const tickets = await supportTicketModel.find(filter).sort({ createdAt: -1 });
+  const tickets = await supportTicketModel.find(filter).sort({ updatedAt: -1 }).limit(200).populate("userId", "name").lean();
   res.json({ success: true, data: tickets });
 });
 
+const openCount = handle(async (_req, res) => {
+  res.json({ success: true, count: await supportTicketModel.countDocuments({ status: "open" }) });
+});
+
 const replyTicket = handle(async (req, res) => {
-  const reply = {
-    by: req.user.role === "admin" ? "admin" : "user",
-    message: requireText(req.body.message, "Message", 1000),
-    at: new Date(),
-  };
-  const ticket = await supportTicketModel.findOneAndUpdate(
-    { _id: requireId(req.body.id), ...visibleTo(req.user) },
-    { $push: { replies: reply } }
-  );
+  const filter = { _id: requireId(req.body.id), ...visibleTo(req.user) };
+  const message = requireText(req.body.message, "Message", 1000);
+  const ticket =
+    req.user.role === "admin"
+      ? await supportTicketModel.findOneAndUpdate(filter, {
+          status: "in_progress",
+          $push: { replies: { by: "admin", message, at: new Date() } },
+        })
+      : await addCustomerMessage(filter, message);
   if (!ticket) throw new HttpError(404, "Ticket not found");
   res.json({ success: true });
 });
@@ -51,4 +56,4 @@ const updateTicketStatus = handle(async (req, res) => {
   res.json({ success: true });
 });
 
-export { createTicket, listTickets, replyTicket, updateTicketStatus };
+export { createTicket, listTickets, openCount, replyTicket, updateTicketStatus };

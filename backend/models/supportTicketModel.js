@@ -7,6 +7,8 @@ const supportTicketSchema = new mongoose.Schema(
     chatId: { type: String }, // set when the assistant handed a chat over
     subject: { type: String, required: true },
     message: { type: String, required: true },
+    // The last messages before the hand-over, so staff know what it is about.
+    transcript: [{ _id: false, from: { type: String, required: true }, text: { type: String, required: true } }],
     status: {
       type: String,
       enum: ["open", "in_progress", "resolved", "closed"],
@@ -23,6 +25,7 @@ const supportTicketSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+supportTicketSchema.index({ status: 1, updatedAt: -1 });
 supportTicketSchema.index({ chatId: 1 }, { unique: true, partialFilterExpression: { chatId: { $exists: true } } });
 
 const supportTicketModel =

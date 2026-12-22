@@ -6,6 +6,9 @@ import { useAgent } from "./useAgent";
 
 const STORAGE_KEY = "tadka_chat";
 const MAX_CHARS = 1000;
+const CHECK_OPEN_MS = 15000;
+const CHECK_CLOSED_MS = 60000;
+const FROM_PEOPLE = { restaurant: "Restaurant", support: "Tadka support team" };
 const WELCOME = {
   from: "assistant",
   text: "Hi! I'm Tadka's AI assistant, not a person. I can find dishes, change your cart, track or cancel an order, or ask for a refund.",
@@ -15,18 +18,23 @@ const ChatWidget = ({ onLogin }) => {
   const { url, token, loadCartData } = useContext(StoreContext);
   const { send, loadHistory } = useAgent(url, token);
   const [open, setOpen] = useState(false);
-  const [chatId, setChatId] = useState(() => sessionStorage.getItem(STORAGE_KEY));
+  const [chatId, setChatId] = useState(() => localStorage.getItem(STORAGE_KEY));
   const [messages, setMessages] = useState([WELCOME]);
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
+  const [unread, setUnread] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const loaded = useRef(false);
 
   const add = (message) => setMessages((all) => [...all, message]);
+  // A decision or staff reply can arrive twice: from a check, and with the next answer.
+  const addUpdates = (updates) =>
+    setMessages((all) => [...all, ...updates.filter((update) => !all.some((message) => message.id === update.id))]);
 
   const startNew = () => {
-    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    setUnread(false);
     setChatId(null);
     setMessages([WELCOME]);
   };
@@ -42,9 +50,38 @@ const ChatWidget = ({ onLogin }) => {
     if (!open || !token || !chatId || loaded.current) return;
     loaded.current = true;
     loadHistory(chatId)
-      .then((history) => setMessages([WELCOME, ...history]))
+      .then((history) => {
+        setMessages([WELCOME, ...history]);
+        const last = history.filter((message) => message.from in FROM_PEOPLE).at(-1);
+        if (last) localStorage.setItem(`${STORAGE_KEY}_seen`, last.id);
+      })
       .catch((error) => error.status === 404 && startNew());
   }, [open, token, chatId, loadHistory]);
+
+  // Looks for a decision or a reply from a person while the customer waits, also when the window is closed.
+  useEffect(() => {
+    if (!token || !chatId || status) return undefined;
+    const known = `${STORAGE_KEY}_seen`;
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const updates = (await loadHistory(chatId)).filter((message) => message.from in FROM_PEOPLE);
+        const last = updates.at(-1)?.id;
+        if (!last) return;
+        if (open) {
+          if (loaded.current) addUpdates(updates);
+          if (localStorage.getItem(known) !== last) window.dispatchEvent(new Event("orders-changed"));
+          localStorage.setItem(known, last);
+        } else setUnread(localStorage.getItem(known) !== last);
+      } catch {
+        // The next check tries again.
+      }
+    };
+    if (!open) check();
+    else setUnread(false);
+    const timer = setInterval(check, open ? CHECK_OPEN_MS : CHECK_CLOSED_MS);
+    return () => clearInterval(timer);
+  }, [token, chatId, status, open, loadHistory]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
@@ -67,13 +104,17 @@ const ChatWidget = ({ onLogin }) => {
       await send(message, chatId, (update) => {
         if (update.type === "chat") {
           setChatId(update.chatId);
-          sessionStorage.setItem(STORAGE_KEY, update.chatId);
+          localStorage.setItem(STORAGE_KEY, update.chatId);
+        } else if (update.type === "update") {
+          addUpdates([update]);
+          localStorage.setItem(`${STORAGE_KEY}_seen`, update.id);
         } else if (update.type === "status") setStatus(update.text);
         else if (update.type === "cart") loadCartData(token);
         else if (update.type === "action") actions.push(update.action);
         else if (update.type === "reply") add({ from: "assistant", text: update.text });
       });
       actions.forEach((action) => add({ from: "action", action }));
+      window.dispatchEvent(new Event("orders-changed")); // a ticket may have been opened
     } catch (error) {
       add({ from: "error", text: error.message || "The connection was lost. Please try again." });
     }
@@ -82,7 +123,7 @@ const ChatWidget = ({ onLogin }) => {
   };
 
   if (!open) {
-    return <button type="button" className="chat-open" onClick={() => setOpen(true)}>Help</button>;
+    return <button type="button" className="chat-open" onClick={() => setOpen(true)}>{unread ? "Help: new reply" : "Help"}</button>;
   }
 
   return (
@@ -110,7 +151,10 @@ const ChatWidget = ({ onLogin }) => {
               }}
             />
           ) : (
-            <p key={i} className={`chat-message ${message.from}`}>{message.text}</p>
+            <p key={message.id || i} className={`chat-message ${message.from}`}>
+              {FROM_PEOPLE[message.from] && <strong>{FROM_PEOPLE[message.from]}</strong>}
+              {message.text}
+            </p>
           )
         )}
         {status && <p className="chat-status">{status}...</p>}

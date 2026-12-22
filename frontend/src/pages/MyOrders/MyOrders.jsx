@@ -6,6 +6,7 @@ import { formatPrice } from "../../utils/money";
 import { assets } from "../../assets/assets";
 import { useNavigate } from "react-router-dom";
 import RefundModal from "../../components/RefundModal/RefundModal";
+import SupportTickets from "../../components/SupportTickets/SupportTickets";
 import { claimableParts } from "../../utils/refunds";
 
 const MyOrders = () => {
@@ -19,6 +20,7 @@ const MyOrders = () => {
   const [refunds, setRefunds] = useState([]);
   const [storeCredit, setStoreCredit] = useState(0);
   const [refundOrder, setRefundOrder] = useState(null);
+  const [ticketsVersion, setTicketsVersion] = useState(0);
   const navigate = useNavigate();
 
   const fetchRefunds = async () => {
@@ -185,7 +187,8 @@ const MyOrders = () => {
         },
         { headers: { token } }
       );
-      alert("Support ticket created");
+      alert("Sent. Our answer will appear below your orders.");
+      setTicketsVersion((v) => v + 1);
       setSupportModal({ open: false, order: null, subject: "", message: "" });
     } catch (err) {
       alert(err?.response?.data?.message || "Cannot create support ticket");
@@ -350,6 +353,8 @@ const MyOrders = () => {
           );
         })}
       </div>
+
+      <SupportTickets url={url} token={token} version={ticketsVersion} />
 
       {refundOrder && (
         <RefundModal

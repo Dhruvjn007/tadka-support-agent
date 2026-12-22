@@ -21,6 +21,8 @@ const refundSchema = new mongoose.Schema(
     ],
     reason: { type: String, enum: REASONS, required: true },
     description: { type: String, required: true },
+    chatId: { type: String }, // set when it was asked for in a chat, so the decision can be told there
+    chatSummary: { type: String }, // the assistant's words, for the owner
     photos: { type: [String], default: [] }, // private file names, served only through the API
     // Kept only to compare and date the photos. Same order as "photos".
     photoFacts: [{ _id: false, fingerprint: { type: String }, takenAt: { type: Date } }],
@@ -56,6 +58,7 @@ refundSchema.index(
 );
 refundSchema.index({ restaurantId: 1, status: 1, createdAt: -1 });
 
+refundSchema.index({ userId: 1, chatId: 1 });
 refundSchema.index({ "check.state": 1, "check.nextAt": 1 });
 
 export default mongoose.models.refund || mongoose.model("refund", refundSchema);

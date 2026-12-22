@@ -25,6 +25,16 @@ const photoSignals = (report, reason) => {
   return found;
 };
 
+// A next step for the owner, from the same rules. It never suggests rejecting: that needs a person's judgement.
+export const suggest = ({ reason, level, report }) => {
+  if (!level) return undefined;
+  if (level === "high") return "Go through the points below before you decide. If they do not settle it, ask the customer through support.";
+  if (level === "medium") return "Compare the photo and the points below with what you sent out.";
+  if (reason === "not_received") return "There is no photo to go by. Check with whoever delivered it.";
+  if (level === "low" && report?.problem_visible === "yes") return "The photo supports the request. Approving looks reasonable.";
+  return "Nothing speaks against the request, but the photo does not prove it either.";
+};
+
 export const assess = ({ reason, orderedAt, deliveredAt, requestedAt, takenAt = [], sameAs, onMenu, otherRequests = 0, report }) => {
   const found = [];
   if (sameAs) {

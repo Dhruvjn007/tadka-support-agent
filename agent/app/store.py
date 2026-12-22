@@ -68,11 +68,11 @@ class Store:
     async def get_chat(self, chat_id: str, user_id: str) -> dict | None:
         return await self.chats.find_one({"_id": chat_id, "user_id": user_id})
 
-    async def lock_chat(self, chat_id: str, seconds: float) -> bool:
+    async def lock_chat(self, chat_id: str, seconds: float, counts: bool = True) -> bool:
         """Takes the chat for one message. The lock runs out by itself if the server stops."""
         result = await self.chats.update_one(
             {"_id": chat_id, "locked_until": {"$lte": now()}},
-            {"$set": {"locked_until": now() + timedelta(seconds=seconds)}, "$inc": {"turns": 1}},
+            {"$set": {"locked_until": now() + timedelta(seconds=seconds)}, "$inc": {"turns": 1 if counts else 0}},
         )
         return result.modified_count == 1
 

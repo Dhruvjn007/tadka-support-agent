@@ -1,8 +1,10 @@
+import orderModel from "../models/orderModel.js";
 import refundModel from "../models/refundModel.js";
 import userModel from "../models/userModel.js";
 import { assertOwnsRestaurant, restaurantScope } from "../middleware/access.js";
 import { photoDir } from "../services/refundPhotos.js";
 import { approveRefund, recentRefundCounts, rejectRefund, requestRefund, sendCardRefund } from "../services/refunds.js";
+import { suggest } from "../services/refundSignals.js";
 import { handle, HttpError, requireId } from "../utils/http.js";
 
 const forCustomer = (refund) => {
@@ -13,11 +15,25 @@ const forCustomer = (refund) => {
   };
 };
 
-const hintsForOwner = ({ status, check }) => {
+const hintsForOwner = ({ status, reason, check }) => {
   if (!check?.state) return null;
   // Once it is decided, nobody is waiting for the check any more.
   const state = check.state === "waiting" && status !== "pending" ? "unavailable" : check.state;
-  return { state, level: check.level, reasons: check.reasons || [], description: check.report?.description };
+  return { state, level: check.level, reasons: check.reasons || [], description: check.report?.description, suggestion: status === "pending" ? suggest({ reason, ...check }) : undefined };
+};
+
+// This restaurant's part of the order, and when things happened.
+const orderForOwner = (order, refund) => {
+  const part = order?.subOrders.find((sub) => String(sub.restaurantId) === String(refund.restaurantId?._id));
+  if (!part) return null;
+  return {
+    items: part.items.map(({ name, quantity, price }) => ({ name, quantity, price })),
+    total: part.total,
+    refundedAmount: part.refundedAmount || 0,
+    paymentMethod: order.paymentMethod === "card" ? "card" : "cash",
+    placedAt: order._id.getTimestamp(),
+    deliveredAt: part.deliveredAt,
+  };
 };
 
 const parseItems = (value) => {
@@ -66,10 +82,16 @@ const listRefunds = handle(async (req, res) => {
     .populate("userId", "name")
     .populate("restaurantId", "name")
     .lean();
-  const counts = await recentRefundCounts(refunds.map((refund) => refund.userId?._id).filter(Boolean));
+  const [counts, orders] = await Promise.all([
+    recentRefundCounts(refunds.map((refund) => refund.userId?._id).filter(Boolean)),
+    orderModel.find({ _id: { $in: refunds.map((refund) => refund.orderId) } }).lean(),
+  ]);
+  const orderById = new Map(orders.map((order) => [String(order._id), order]));
   const data = refunds.map((refund) => ({
     ...forCustomer(refund),
     check: hintsForOwner(refund),
+    order: orderForOwner(orderById.get(String(refund.orderId)), refund),
+    chatSummary: refund.chatSummary,
     restaurantId: refund.restaurantId?._id,
     restaurantName: refund.restaurantId?.name,
     customerName: refund.userId?.name,

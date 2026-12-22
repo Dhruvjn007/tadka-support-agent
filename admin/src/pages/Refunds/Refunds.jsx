@@ -27,9 +27,31 @@ const LEVELS = {
   high: 'Please check carefully',
 }
 
+const when = (date) =>
+  date ? new Date(date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'unknown'
+
+const OrderFacts = ({ refund }) => {
+  const { formatMoney } = useUI()
+  const { order } = refund
+  return (
+    <details className="refund-order">
+      <summary>Order and timeline</summary>
+      <ul>
+        {order.items.map((item) => <li key={item.name}>{item.name} x {item.quantity}, {formatMoney(item.price)} each</li>)}
+      </ul>
+      <p>
+        Paid {formatMoney(order.total)} ({order.paymentMethod})
+        {order.refundedAmount > 0 && `, ${formatMoney(order.refundedAmount)} already refunded`}
+      </p>
+      <p>Ordered {when(order.placedAt)}. Delivered {when(order.deliveredAt)}. Refund asked {when(refund.createdAt)}.</p>
+    </details>
+  )
+}
+
 const Hints = ({ check, hasPhoto }) => (
   <div className={`refund-hints refund-hints--${check.level || 'low'}`}>
     <p className="refund-hints__title">{check.level ? LEVELS[check.level] : 'Checking...'}</p>
+    {check.suggestion && <p><strong>Suggestion:</strong> {check.suggestion}</p>}
     {check.description && <p className="refund-text">{check.description}</p>}
     {check.reasons.length > 0 && <ul>{check.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
     {hasPhoto && check.state === 'waiting' && <p className="muted">AI is still looking at the photo. You can decide without it.</p>}
@@ -196,6 +218,7 @@ const Refunds = ({ url, onChange }) => {
                 <p className="order-item-name"><span className="label">Reason:</span>{REASONS[refund.reason]}</p>
                 <p className="order-item-name"><span className="label">Customer:</span>{refund.customerName}</p>
                 <p className="order-item-name refund-text">{refund.description}</p>
+                {refund.chatSummary && <p className="order-item-name refund-text"><span className="label">From the chat (written by AI):</span>{refund.chatSummary}</p>}
               </div>
               <div className="order-meta">
                 <p>Asked for: {formatMoney(refund.requestedAmount)}</p>
@@ -205,6 +228,8 @@ const Refunds = ({ url, onChange }) => {
                 <p className="muted">Requests in 30 days: {refund.requestsLast30Days}</p>
               </div>
             </div>
+
+            {refund.order && <OrderFacts refund={refund} />}
 
             {refund.photoCount > 0 ? (
               <div className="refund-photos">

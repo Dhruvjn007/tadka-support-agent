@@ -19,7 +19,7 @@ from pymongo import AsyncMongoClient, MongoClient
 
 from . import prompts
 from .config import Limits, Settings
-from .graph import Context, build_graph
+from .graph import Context, build_graph, is_shown, sender
 from .models import Backend, GeminiBackend, Models, ModelUnavailable
 from .shop import Shop, ShopError
 from .store import Store, now
@@ -78,20 +78,48 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
         except ShopError as error:
             raise HTTPException(error.status if error.status in (401, 403) else 503, str(error)) from error
 
+    async def new_updates(shop: Shop, chat_id: str) -> tuple[list[AIMessage], list[str]]:
+        """What people decided or wrote that is not in the chat yet, and the IDs of everything seen after that."""
+        try:
+            updates = await shop.read("/updates", chatId=chat_id)
+        except ShopError as error:
+            log.warning("No updates for a chat: %s", error)
+            return [], []
+        state = await app.state.graph.aget_state({"configurable": {"thread_id": chat_id}})
+        seen = state.values.get("seen_updates", [])
+        fresh = [u for u in updates if u["id"] not in seen]
+        return [AIMessage(u["text"], id=u["id"], name=u["from"]) for u in fresh], [*seen, *(u["id"] for u in fresh)]
+
+    async def add_updates(shop: Shop, chat_id: str) -> None:
+        """Puts decisions into a chat that is waiting. While a message is being answered, that turn does it."""
+        store: Store = app.state.store
+        if not (await new_updates(shop, chat_id))[0] or not await store.lock_chat(chat_id, 15, counts=False):
+            return
+        try:
+            messages, seen = await new_updates(shop, chat_id)  # again, now that nobody else can change the chat
+            if messages:
+                await app.state.graph.aupdate_state(
+                    {"configurable": {"thread_id": chat_id}}, {"messages": messages, "seen_updates": seen}, as_node="check"
+                )
+        finally:
+            await store.unlock_chat(chat_id)
+
     @app.get("/health")
     async def health():
         return {"ok": True}
 
     @app.get("/chat/{chat_id}")
     async def history(chat_id: str, authorization: str = Header(default="")):
-        _, user_id = await identify(authorization)
+        shop, user_id = await identify(authorization)
         if not await app.state.store.get_chat(chat_id, user_id):
             raise HTTPException(404, "Chat not found")
+        await add_updates(shop, chat_id)
         state = await app.state.graph.aget_state({"configurable": {"thread_id": chat_id}})
         return {
             "messages": [
-                {"from": "customer" if isinstance(m, HumanMessage) else "assistant", "text": m.text}
+                {"id": m.id, "from": sender(m), "text": m.text}
                 for m in state.values.get("messages", [])
+                if isinstance(m, HumanMessage) or is_shown(m)
             ]
         }
 
@@ -170,9 +198,14 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
             yield event({"type": "chat", "chatId": chat_id})
             try:
                 async with asyncio.timeout(limits.turn_seconds):
+                    updates, seen = await new_updates(shop, chat_id)
+                    for update in updates:
+                        yield event({"type": "update", "id": update.id, "from": update.name, "text": update.text})
+                    context.has_new_updates = bool(updates)
+                    news = {"messages": [*updates, HumanMessage(text)]} | ({"seen_updates": seen} if updates else {})
                     # Saved once at the end, so an unfinished turn leaves nothing half done behind.
                     async for mode, data in app.state.graph.astream(
-                        {"messages": [HumanMessage(text)]}, config, context=context,
+                        news, config, context=context,
                         stream_mode=["custom", "values"], durability="exit",
                     ):
                         if mode == "custom":

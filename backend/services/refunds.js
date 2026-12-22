@@ -87,7 +87,7 @@ export const quoteRefund = async ({ userId, orderId, restaurantId, items, reason
 };
 
 // Creates a request for the restaurant owner. Nothing is ever refunded here.
-export const requestRefund = async ({ photos, idempotencyKey, expectedAmount, ...input }) => {
+export const requestRefund = async ({ photos, idempotencyKey, expectedAmount, chatId, chatSummary, ...input }) => {
   const { userId, reason } = input;
   const key = requireText(idempotencyKey, "Idempotency key", 100);
   const sameRequest = () => refundModel.findOne({ userId, idempotencyKey: key });
@@ -118,6 +118,8 @@ export const requestRefund = async ({ photos, idempotencyKey, expectedAmount, ..
       items: quote.items,
       reason,
       description: quote.description,
+      chatId,
+      chatSummary,
       photos: saved.map((photo) => photo.name),
       photoFacts: saved,
       requestedAmount: amount,

@@ -3,10 +3,11 @@ import foodModel from "../models/foodModel.js";
 import orderModel from "../models/orderModel.js";
 import refundModel from "../models/refundModel.js";
 import restaurantModel from "../models/restaurantModel.js";
-import supportTicketModel from "../models/supportTicketModel.js";
 import userModel from "../models/userModel.js";
 import { agentEnabled, issueAgentToken, writeAudit } from "../middleware/agentAuth.js";
 import { confirmAction, dismissAction, proposeAction } from "../services/agentActions.js";
+import { chatUpdates } from "../services/chatUpdates.js";
+import { handOver } from "../services/handOver.js";
 import { cancelBlocker } from "../services/cancelOrder.js";
 import { DELIVERY_FEE } from "../services/pricing.js";
 import { REFUND_WINDOW_HOURS } from "../services/refunds.js";
@@ -141,20 +142,20 @@ const propose = (type) =>
     res.status(201).json({ success: true, data: describeAction(action) });
   });
 
-// One ticket per chat, however often the assistant asks.
 const escalate = handle(async (req, res) => {
   const chatId = requireText(req.body.chatId, "chatId", 64);
   const { orderId } = req.body;
   if (orderId && !(await orderModel.exists({ _id: requireId(orderId, "orderId"), userId: req.user.id }))) {
     throw new HttpError(404, "Order not found");
   }
-  const summary = requireText(req.body.summary, "Summary", 1000);
-  const ticket = await supportTicketModel.findOneAndUpdate(
-    { userId: req.user.id, chatId },
-    { $setOnInsert: { subject: "Chat handed over by the assistant", message: summary, ...(orderId && { orderId }) } },
-    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
-  );
+  const { summary, message, transcript } = req.body;
+  const ticket = await handOver({ userId: req.user.id, chatId, orderId, summary, message, transcript });
   res.status(201).json({ success: true, data: { ticket: `#${String(ticket._id).slice(-6)}`, status: ticket.status } });
+});
+
+// Decisions and staff replies that belong in this chat.
+const updates = handle(async (req, res) => {
+  res.json({ success: true, data: await chatUpdates(req.user.id, requireText(req.query.chatId, "chatId", 64)) });
 });
 
 // The next two use the customer's own login. An agent token is refused there.
@@ -174,4 +175,4 @@ const dismiss = handle(async (req, res) => {
   res.json({ success: true });
 });
 
-export { createSession, me, searchMenu, cart, orders, orderById, propose, escalate, confirm, dismiss };
+export { createSession, me, searchMenu, cart, orders, orderById, propose, escalate, updates, confirm, dismiss };

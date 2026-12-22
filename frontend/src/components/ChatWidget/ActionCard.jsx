@@ -45,7 +45,7 @@ const ActionCard = ({ action, url, token, onDone }) => {
       <p>{action.summary}</p>
       {state !== "closed" && (
         <>
-          {action.needsPhoto && <small>Its location is removed. An AI describes it for the restaurant, and the owner decides.</small>}
+          {action.needsPhoto && <small>The photo&apos;s location is removed. An AI describes it for the restaurant, and the owner decides. A short summary of this chat goes with it.</small>}
           {action.needsPhoto && (
             <label className="chat-photo">
               {photos.length ? `${photos.length} photo${photos.length > 1 ? "s" : ""} added` : "Add a photo of the food"}

@@ -7,6 +7,7 @@ import Add from "./pages/Add/Add";
 import List from "./pages/List/List";
 import Orders from "./pages/Orders/Orders";
 import Refunds from "./pages/Refunds/Refunds";
+import Support from "./pages/Support/Support";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import Login from "./pages/Login/Login";
 import { ToastContainer } from "react-toastify";
@@ -20,8 +21,9 @@ const App = () => {
   const { t } = useUI();
   const { pathname } = useLocation();
   const [pendingRefunds, setPendingRefunds] = useState(0);
+  const [openTickets, setOpenTickets] = useState(0);
 
-  // Keeps the number beside "Refunds" current, so an owner notices a new request.
+  // Keeps the numbers in the sidebar current, so new requests are noticed.
   const refreshPending = useCallback(async () => {
     if (!token) return;
     try {
@@ -30,7 +32,14 @@ const App = () => {
     } catch {
       setPendingRefunds(0);
     }
-  }, [url, token]);
+    if (role !== "admin") return;
+    try {
+      const res = await axios.get(`${url}/api/support/open-count`, { headers: buildAuthHeaders(token) });
+      setOpenTickets(res.data.count);
+    } catch {
+      setOpenTickets(0);
+    }
+  }, [url, token, role]);
 
   useEffect(() => {
     refreshPending();
@@ -68,13 +77,14 @@ const App = () => {
       <ToastContainer />
       <Navbar />
       <div className="app-content">
-        <Sidebar role={role} pendingRefunds={pendingRefunds} />
+        <Sidebar role={role} pendingRefunds={pendingRefunds} openTickets={openTickets} />
         <div className="app-main">
           <Routes>
             <Route path="/add" element={<Add url={url} />} />
             <Route path="/list" element={<List url={url} />} />
             <Route path="/orders" element={<Orders url={url} />} />
             <Route path="/refunds" element={<Refunds url={url} onChange={refreshPending} />} />
+            {role === "admin" && <Route path="/support" element={<Support url={url} onChange={refreshPending} />} />}
             <Route path="/dashboard" element={<Dashboard url={url} />} />
             <Route path="*" element={<Navigate to="/list" replace />} />
           </Routes>

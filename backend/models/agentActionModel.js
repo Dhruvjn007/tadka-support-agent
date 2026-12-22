@@ -6,6 +6,7 @@ const agentActionSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
     type: { type: String, enum: ["cancel_order", "request_refund"], required: true },
     orderId: { type: mongoose.Schema.Types.ObjectId, ref: "order", required: true },
+    chatId: { type: String }, // the chat it was proposed in
     params: { type: Object, default: {} },
     amount: { type: Number, required: true },
     summary: { type: String, required: true },

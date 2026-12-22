@@ -1,6 +1,6 @@
 # Threat model
 
-Covers the ordering app, refunds and the support assistant (Phases 1 to 5).
+Covers the ordering app, refunds and the support assistant (Phases 1 to 6).
 
 ## What we protect
 
@@ -41,10 +41,12 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 | Text in a dish or review | Gives the assistant instructions | Tool results are marked as data; harmful actions still need the customer's button | `test_agent` |
 | The model | Invents an ID, a price, a cancellation or an approved refund | IDs must come from a tool; answers are compared with tool results | `test_agent`, `test_text` |
 | The model | Cancels or requests something by itself | It can only propose; an agent token is refused on the confirm route | `agent` |
+| Customer | Reads or writes in someone else's chat or ticket by knowing its ID | Every lookup also needs the customer's own ID | `review`, `test_review` |
+| Restaurant owner | Reads a customer's whole chat or address | Gets only this order's dishes, times and a short summary | `review` |
 | Someone who steals an agent token | Uses it elsewhere | Lasts ten minutes, opens only the assistant's routes, signed with its own secret | `agent` |
 | Anyone | Runs up the Gemini bill or floods the chat | Limits per minute, day, chat, message and turn | `test_agent` |
 
-Every call with an agent token is written to an audit log that the app cannot change or delete.
+Every call with an agent token is written to an audit log that the app cannot change or delete. Only the check for new decisions, which an open chat repeats, is recorded just when it fails.
 
 ## Known gaps
 
@@ -59,4 +61,6 @@ Every call with an agent token is written to an audit log that the app cannot ch
 | The login token is kept in browser storage, so a script injection could read it. It expires after 7 days | Accepted for the demo |
 | Demo logins are public in `scripts/seed.js`, including an admin | Use a different admin password in the deployed app (Phase 8) |
 | If an owner never answers, the refund request waits forever | Not decided yet |
+| Nobody is told by email about a new ticket or request; the portal shows a number | Not decided yet |
+| The chat summary for the owner is written by AI and may leave something out | It is marked as AI, and the customer's own description is shown above it |
 | Real Stripe has not been tried, only a stand-in in tests | Optional, before enabling it |

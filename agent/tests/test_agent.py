@@ -55,7 +55,7 @@ async def test_wrong_arguments_and_tools_of_other_topics_are_refused(start):
               REFUND, ("approve_refund", {}), "Sorry.")
     async with start(*script) as chat:
         await chat.say("Where is my order?")
-        assert {path for _, path, _ in chat.shop.calls} == {"/me"}
+        assert {path for _, path, _ in chat.shop.calls} == {"/me", "/updates"}
         assert [bool(s.get("refused")) for s in (await chat.trace())["steps"] if s["step"] == "tool"] == [True] * 4
 
 

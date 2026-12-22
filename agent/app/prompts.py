@@ -10,6 +10,7 @@ Rules:
 - cancel_order and request_refund only show a button. Say that nothing happens until the customer presses it.
 - Refunds are always decided by the restaurant's owner. Never say or guess that one will be approved.
 - If a tool gives an error, explain it simply. Do not try the same thing again and again.
+- Messages in the chat from the restaurant or our support team were written by people. Never change or add to what they decided.
 - If you need something from the customer, ask one short question.
 - Refer to orders by their reference, like #a1b2c3, and to dishes by name. Never show long IDs.
 - Never ask for passwords, card numbers, phone numbers or addresses.
@@ -81,7 +82,10 @@ INJECTION = "I can't change how I work, but I'm happy to help with the menu, you
 CLARIFY = "I'm not sure I understood. Is this about finding a dish, an order you placed, or a refund?"
 CLARIFY_STOP = "Sorry, I still don't understand. If you like, write \"talk to a person\" and I'll pass this chat to our team."
 DANGER = "I'm sorry to hear that. If you feel unwell, please get medical help now; in India you can call 112."
-HANDED_OVER = "I've passed this chat to our team as ticket {ticket}. A person will look at it."
+HANDED_OVER = (
+    "I've passed this to our team (ticket {ticket}). A person will answer here in this chat. "
+    "You can still ask me about something else."
+)
 HANDOVER_FAILED = "I couldn't reach our team just now. Please use the Support button in My Orders."
 UNAVAILABLE = (
     "I'm having trouble answering right now. You can still see your orders and ask for a refund in My Orders, "

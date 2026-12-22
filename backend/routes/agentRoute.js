@@ -3,7 +3,7 @@ import authMiddleware from "../middleware/auth.js";
 import { agentAction, agentAuth } from "../middleware/agentAuth.js";
 import { addToCart, removeFromCart } from "../controllers/cartController.js";
 import {
-  cart, confirm, createSession, dismiss, escalate, me, orderById, orders, propose, searchMenu,
+  cart, confirm, createSession, dismiss, escalate, me, orderById, orders, propose, searchMenu, updates,
 } from "../controllers/agentController.js";
 import { uploadPhotos } from "./refundRoute.js";
 
@@ -23,6 +23,7 @@ agentRouter.post("/cart/add", agentAction("add_to_cart", "cart:write"), addToCar
 agentRouter.post("/cart/remove", agentAction("remove_from_cart", "cart:write"), removeFromCart);
 agentRouter.get("/orders", agentAction("list_orders", "orders:read"), orders);
 agentRouter.get("/orders/:orderId", agentAction("track_order", "orders:read"), orderById);
+agentRouter.get("/updates", agentAction("chat_updates", "orders:read", { quiet: true }), updates);
 agentRouter.post("/propose/cancel", agentAction("propose_cancel", "order:cancel"), propose("cancel_order"));
 agentRouter.post("/propose/refund", agentAction("propose_refund", "refund:request"), propose("request_refund"));
 agentRouter.post("/escalate", agentAction("escalate", "support:create"), escalate);

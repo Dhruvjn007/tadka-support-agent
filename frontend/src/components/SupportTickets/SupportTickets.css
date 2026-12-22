@@ -1,0 +1,7 @@
+.support-ticket{ margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border-color, #ddd); border-radius: 12px; }
+.support-ticket summary{ cursor: pointer; font-weight: 700; }
+.support-ticket p{ margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-ticket p strong{ display: block; font-size: 12px; }
+.support-ticket form{ display: flex; gap: 8px; margin-top: 12px; }
+.support-ticket input{ flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--border-color, #ccc); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.support-ticket form button{ width: auto; padding: 10px 16px; }

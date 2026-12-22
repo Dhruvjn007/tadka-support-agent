@@ -52,8 +52,10 @@ export const writeAudit = (entry) =>
   agentAuditModel.create(entry).catch((error) => console.error("Audit entry was not saved:", error.message));
 
 // Checks the permission, and records the call with its result, refused calls included.
-export const agentAction = (action, scope) => (req, res, next) => {
+// "quiet" is for a check that an open chat repeats all the time: it is recorded only if it fails.
+export const agentAction = (action, scope, { quiet = false } = {}) => (req, res, next) => {
   res.on("finish", () => {
+    if (quiet && res.statusCode < 400) return;
     writeAudit({
       userId: req.user.id,
       tokenId: req.agent.tokenId,

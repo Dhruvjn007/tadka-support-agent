@@ -57,6 +57,7 @@ class State(TypedDict, total=False):
     route: str
     clarifications: int
     known_ids: list[str]
+    seen_updates: list[str]
     turn: Turn
 
 
@@ -68,7 +69,23 @@ class Context:
     models: Models
     limits: Limits
     chat_id: str
+    has_new_updates: bool = False  # something arrived that the customer had not seen when writing
     trace: list = field(default_factory=list)
+
+
+def transcript(messages: list[AnyMessage]) -> list[dict]:
+    """The last messages as the customer saw them, for the person who takes over."""
+    seen = [m for m in messages if m.text.strip() and (isinstance(m, HumanMessage) and m.name != "check" or is_shown(m))]
+    return [{"from": sender(m), "text": m.text.strip()[:600]} for m in seen[-12:]]
+
+
+def is_shown(message: AnyMessage) -> bool:
+    return isinstance(message, AIMessage) and not message.tool_calls
+
+
+def sender(message: AnyMessage) -> str:
+    """customer, assistant, or a person: support or restaurant."""
+    return "customer" if isinstance(message, HumanMessage) else message.name or "assistant"
 
 
 def _final(text: str) -> dict:
@@ -114,10 +131,11 @@ def after_guard(state: State) -> str:
 
 
 async def _hand_over(state: State, context: Context) -> dict:
-    said = [m.text for m in state["messages"] if isinstance(m, HumanMessage)][-4:]
-    summary = shorten("Customer wrote: " + " | ".join(said), 200)
+    body = {
+        "chatId": context.chat_id, "summary": state["messages"][-1].text[:1000], "transcript": transcript(state["messages"]),
+    }
     try:
-        ticket = await context.shop.write("/escalate", {"chatId": context.chat_id, "summary": summary})
+        ticket = await context.shop.write("/escalate", body)
     except ShopError:
         return _final(prompts.HANDOVER_FAILED)
     return _final(prompts.HANDED_OVER.format(ticket=ticket["ticket"]))
@@ -135,12 +153,17 @@ async def route(state: State, runtime: Runtime[Context]) -> dict:
         context.trace.append({"step": "route", "route": "danger", "by": by})
         handed = await _hand_over(state, context)
         return _final(f"{prompts.DANGER} {handed['messages'][0].text}")
+    last_shown = next((m for m in reversed(state["messages"][:-1]) if isinstance(m, AIMessage)), None)
+    if last_shown and last_shown.name == "support" and not context.has_new_updates:
+        # Our team wrote last, so this is an answer to them, not to the assistant.
+        context.trace.append({"step": "route", "route": "support", "by": by})
+        return await _hand_over(state, context)
     if HUMAN.search(text):
         chosen = "human"
     elif TRACK.search(text):
         chosen = "tracking"
     else:
-        last = next((m.text for m in reversed(state["messages"][:-1]) if isinstance(m, AIMessage)), "none")
+        last = last_shown.text if last_shown else "none"
         request = (
             f"Current topic: {state.get('route') or 'none'}\nAssistant's last reply: {shorten(last, 150)}\n"
             f"Customer's message: {text}"
@@ -254,7 +277,7 @@ async def _run_call(call: dict, state: State, turn: Turn, context: Context, emit
     emit({"type": "status", "text": PROGRESS[call["name"]]})
     try:
         async with asyncio.timeout(limits.tool_seconds):
-            result = await run_tool(context.shop, args, context.chat_id)
+            result = await run_tool(context.shop, args, context.chat_id, transcript(state["messages"]))
     except TimeoutError as error:
         raise Refused("This took too long. Say so, and do not claim that it worked.") from error
     except ShopError as error:

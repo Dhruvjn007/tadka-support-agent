@@ -4,6 +4,7 @@ import { requireAdmin } from "../middleware/access.js";
 import {
   createTicket,
   listTickets,
+  openCount,
   replyTicket,
   updateTicketStatus,
 } from "../controllers/supportController.js";
@@ -14,6 +15,7 @@ supportRouter.use(authMiddleware);
 
 supportRouter.post("/create", createTicket);
 supportRouter.get("/list", listTickets);
+supportRouter.get("/open-count", requireAdmin, openCount);
 supportRouter.post("/reply", replyTicket);
 supportRouter.post("/status", requireAdmin, updateTicketStatus);
 

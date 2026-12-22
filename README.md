@@ -35,6 +35,14 @@ Every photo is drawn again as a new file, which removes its location and other h
 
 `backend/services/refundSignals.js` turns these into one of four labels. They decide nothing, never accuse anyone, and customers do not see them. If Gemini is busy, the request goes to the owner anyway and the check is tried again for up to an hour and a half. To switch the Gemini part on, set the same `PHOTO_CHECK_SECRET` in `backend/.env` and `agent/.env`.
 
+### Review
+
+Beside each request the owner sees the order and its timeline, a short summary of the chat, the photo hints and a suggestion. The suggestion comes from fixed rules, never says "reject", and does nothing by itself.
+
+If the request came from the chat, the owner's decision appears there, and the customer can go on asking about it.
+
+Chats handed to a person, and questions sent from My Orders, are under **Support** in the portal, for admins. Replies appear in the chat and in My Orders. When our team wrote last, the customer's next chat message goes to the team, not to the assistant.
+
 ## Support assistant
 
 A chat window on the customer site, backed by a separate Python service in `agent/` (FastAPI, LangGraph, Gemini).

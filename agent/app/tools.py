@@ -70,6 +70,10 @@ class request_refund(Tool):
     items: list[RefundItem] = Field(default_factory=list, max_length=20)
     reason: Literal["missing_item", "wrong_item", "bad_quality", "damaged", "not_received"]
     description: str = Field(min_length=3, max_length=500, description="What happened, in the customer's words")
+    chat_summary: str = Field(
+        default="", max_length=400,
+        description="For the owner: what the customer said about this order, in one or two neutral sentences. Leave out other topics",
+    )
 
 
 class escalate_to_human(Tool):
@@ -119,7 +123,7 @@ async def _change_cart(shop: Shop, action: str, args: BaseModel):
     return {"changed": done, "cart": await shop.read("/cart")}
 
 
-async def run_tool(shop: Shop, args: BaseModel, chat_id: str):
+async def run_tool(shop: Shop, args: BaseModel, chat_id: str, transcript: list[dict]):
     match args:
         case search_menu():
             return await shop.read("/menu", q=args.query, maxPrice=args.max_price)
@@ -144,9 +148,12 @@ async def run_tool(shop: Shop, args: BaseModel, chat_id: str):
                     "items": [{"foodId": i.food_id, "quantity": i.quantity} for i in args.items],
                     "reason": args.reason,
                     "description": args.description,
-                },
+                    "chatId": chat_id,
+                }
+                | ({"chatSummary": args.chat_summary.strip()} if args.chat_summary.strip() else {}),
             )
         case escalate_to_human():
-            body = {"chatId": chat_id, "summary": args.summary}
+            body = {"chatId": chat_id, "summary": args.summary, "transcript": transcript}
+            body["message"] = next(line["text"] for line in reversed(transcript) if line["from"] == "customer")
             return await shop.write("/escalate", body | ({"orderId": args.order_id} if args.order_id else {}))
     raise ValueError(f"No such tool: {type(args).__name__}")

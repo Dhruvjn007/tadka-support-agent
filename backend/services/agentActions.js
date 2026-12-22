@@ -1,6 +1,6 @@
 import agentActionModel from "../models/agentActionModel.js";
 import orderModel from "../models/orderModel.js";
-import { HttpError, requireId } from "../utils/http.js";
+import { HttpError, requireId, requireText } from "../utils/http.js";
 import { cancelBlocker, cancelOrder } from "./cancelOrder.js";
 import { quoteRefund, requestRefund } from "./refunds.js";
 
@@ -28,11 +28,12 @@ const build = {
 
   async request_refund(userId, input) {
     const { restaurantId, items, reason, description } = input;
+    const chatSummary = input.chatSummary ? requireText(input.chatSummary, "Summary", 500) : undefined;
     const quote = await quoteRefund({ userId, ...input });
     const dishes = quote.items.map((item) => `${item.name} x ${item.quantity}`).join(", ");
     return {
       orderId: quote.order._id,
-      params: { restaurantId, items: items || [], reason, description },
+      params: { restaurantId, items: items || [], reason, description, chatSummary },
       amount: quote.amount,
       needsPhoto: quote.needsPhoto,
       summary: `Ask the restaurant to refund ₹${quote.amount} for ${dishes} (order ${shortRef(quote.order)})`,
@@ -43,13 +44,14 @@ const build = {
 // Called by the assistant. It only writes down what the customer would be agreeing to.
 export const proposeAction = async (userId, type, input) => {
   if (!Object.hasOwn(build, type)) throw new HttpError(400, "Unknown action");
+  const chatId = input.chatId ? requireText(input.chatId, "chatId", 64) : undefined;
   const details = await build[type](userId, input);
   // A newer proposal for the same order replaces the old one.
   await agentActionModel.updateMany(
     { userId, type, orderId: details.orderId, status: "pending" },
     { status: "dismissed" }
   );
-  return agentActionModel.create({ userId, type, ...details, expiresAt: new Date(Date.now() + LIFETIME_MS) });
+  return agentActionModel.create({ userId, type, chatId, ...details, expiresAt: new Date(Date.now() + LIFETIME_MS) });
 };
 
 const run = {
@@ -65,11 +67,12 @@ const run = {
       userId: action.userId,
       orderId: String(action.orderId),
       ...action.params,
+      chatId: action.chatId,
       photos,
       idempotencyKey: `action_${action._id}`,
       expectedAmount: action.amount,
     });
-    return "Your refund request was sent to the restaurant. You can see their decision in My Orders.";
+    return "Your refund request was sent to the restaurant. You will see their decision here and in My Orders.";
   },
 };
 
