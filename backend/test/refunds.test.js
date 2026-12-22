@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { setup } from "./helpers.js";
+import { picture, setup } from "./helpers.js";
 import { fakeProvider } from "../payments/fakeProvider.js";
 import { setStripeForTests, stripeProvider } from "../payments/stripeProvider.js";
 
@@ -9,7 +9,7 @@ let t;
 before(async () => { t = await setup(); });
 after(() => t?.teardown());
 
-const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+const PNG = await (await picture("food")).png().toBuffer();
 let keys = 0;
 
 const ask = (as, order, { items, photos = [PNG], ...fields } = {}) => {
@@ -63,8 +63,12 @@ test("a photo of the food is required, unless nothing arrived", async () => {
 test("only real images within the limits are accepted", async () => {
   const order = await delivered([[t.roll, 1]]);
   assert.equal((await ask(t.asha, order, { photos: [Buffer.from("<script>alert(1)</script>")] })).status, 400);
+  assert.equal((await ask(t.asha, order, { photos: [PNG.subarray(0, 200)] })).status, 400, "a broken file");
   assert.equal((await ask(t.asha, order, { photos: [PNG, PNG, PNG, PNG] })).status, 400);
   assert.equal((await ask(t.asha, order, { photos: [Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)])] })).status, 400);
+  // This used to lose the connection most of the time.
+  const big = await Promise.all(Array.from({ length: 4 }, () => ask(t.asha, order, { photos: [Buffer.alloc(5.3 * 1024 * 1024)] })));
+  assert.deepEqual(big.map((res) => res.body.message), Array(4).fill("Each photo must be 5 MB or smaller"));
 });
 
 test("only the customer's own, paid order within 24 hours of delivery", async () => {
@@ -137,8 +141,8 @@ test("photos are private", async () => {
   for (const as of [t.asha, t.rollsOwner, t.admin]) {
     const res = await get(as);
     assert.equal(res.status, 200);
-    assert.ok(res.body.equals(PNG));
-    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.equal(res.body.subarray(0, 3).toString("hex"), "ffd8ff");
+    assert.equal(res.headers.get("content-type"), "image/jpeg");
     assert.match(res.headers.get("cache-control"), /no-store/);
   }
   assert.equal((await get(undefined)).status, 401);

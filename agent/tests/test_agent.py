@@ -310,13 +310,13 @@ async def test_a_used_up_model_is_left_alone(start, monkeypatch):
 
 async def test_after_an_overload_the_model_that_recovers_first_is_retried(start):
     class Busy(FakeModel):
-        async def classify(self, model, messages):
+        async def classify(self, model, messages, schema):
             self.models.append(model)
             if model == "gemini-4-helium":
                 raise RuntimeError("429 requests per day limit exceeded")
             if self.models.count(model) == 1:
                 raise RuntimeError("503 high demand")
-            return await super().classify(model, messages)
+            return await super().classify(model, messages, schema)
 
     async with start(model=Busy("We have rolls.", route="ordering"), last_model_retry_seconds=0.1) as chat:
         assert await chat.say("Any rolls?") == "We have rolls."

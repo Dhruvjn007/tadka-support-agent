@@ -31,3 +31,4 @@
 .refund-status{ grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); font-size: 14px; }
 .refund-status small{ display: block; margin-top: 2px; }
 .store-credit{ font-weight: 800; white-space: nowrap; }
+.refund-photos-note { display: block; margin: 2px 0 8px; }

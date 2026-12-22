@@ -24,6 +24,21 @@ class RouteChoice(BaseModel):
     complex: bool = Field(default=False, description="True if it needs careful reasoning")
 
 
+Answer = Literal["yes", "no", "unsure"]
+
+
+class PhotoReport(BaseModel):
+    """What can be seen in the photos of a refund request."""
+
+    description: str = Field(description="What the photos show, in one or two plain sentences")
+    shows_food: bool = Field(description="True if any photo shows food, its packaging or a spill")
+    dish_match: Answer = Field(description="Could the food be the dish in the request?")
+    problem_visible: Answer = Field(description="Can the reported problem be seen?")
+    edited: Answer = Field(description="Are there clear signs that a photo was altered?")
+    of_a_screen: Answer = Field(description="Is it a screenshot, or a photo of a screen or a printed picture?")
+    confidence: float = Field(ge=0, le=1, description="How sure you are of these answers, from 0 to 1")
+
+
 class ModelUnavailable(Exception):
     pass
 
@@ -31,7 +46,7 @@ class ModelUnavailable(Exception):
 class Backend(Protocol):
     async def generate(self, model: str, messages: list[BaseMessage], tools: list) -> AIMessage: ...
 
-    async def classify(self, model: str, messages: list[BaseMessage]) -> RouteChoice: ...
+    async def classify(self, model: str, messages: list[BaseMessage], schema: type[BaseModel]) -> BaseModel: ...
 
 
 class GeminiBackend:
@@ -58,10 +73,10 @@ class GeminiBackend:
         client = self._client(model)
         return await (client.bind_tools(tools) if tools else client).ainvoke(messages)
 
-    async def classify(self, model, messages):
-        choice = await self._client(model).with_structured_output(RouteChoice).ainvoke(messages)
+    async def classify(self, model, messages, schema):
+        choice = await self._client(model).with_structured_output(schema).ainvoke(messages)
         if choice is None:
-            raise ValueError("The router gave no answer")
+            raise ValueError("The model gave no answer")
         return choice
 
 
@@ -83,7 +98,7 @@ class Models:
         self._failures = 0
         return result
 
-    async def _run(self, call, models: list[str], *args):
+    async def _run(self, call, models: list[str], *args, seconds: float | None = None):
         if time.monotonic() < self._open_until:
             raise ModelUnavailable("Waiting after repeated failures")
         def ready_at(model: str) -> float:
@@ -99,7 +114,7 @@ class Models:
                 model = min(models, key=ready_at)
             has_backup = attempt < len(awake) - 1
             try:
-                async with asyncio.timeout(self._limits.first_model_seconds if has_backup else None):
+                async with asyncio.timeout((seconds or self._limits.first_model_seconds) if has_backup else None):
                     return await self._try(call, model, *args), model
             except ModelUnavailable:
                 raise
@@ -124,4 +139,10 @@ class Models:
         return (await self._run(self._backend.generate, [self.small, self.main], messages, []))[0]
 
     async def route(self, messages) -> RouteChoice:
-        return (await self._run(self._backend.classify, [self.small, self.main], messages))[0]
+        return (await self._run(self._backend.classify, [self.small, self.main], messages, RouteChoice))[0]
+
+    async def look(self, messages) -> tuple[PhotoReport, str]:
+        """Describes photos. Returns the report and the name of the model that wrote it."""
+        return await self._run(
+            self._backend.classify, [self.main, self.small], messages, PhotoReport, seconds=self._limits.photo_seconds
+        )

@@ -13,6 +13,13 @@ const forCustomer = (refund) => {
   };
 };
 
+const hintsForOwner = ({ status, check }) => {
+  if (!check?.state) return null;
+  // Once it is decided, nobody is waiting for the check any more.
+  const state = check.state === "waiting" && status !== "pending" ? "unavailable" : check.state;
+  return { state, level: check.level, reasons: check.reasons || [], description: check.report?.description };
+};
+
 const parseItems = (value) => {
   if (typeof value !== "string") return value;
   try {
@@ -62,6 +69,7 @@ const listRefunds = handle(async (req, res) => {
   const counts = await recentRefundCounts(refunds.map((refund) => refund.userId?._id).filter(Boolean));
   const data = refunds.map((refund) => ({
     ...forCustomer(refund),
+    check: hintsForOwner(refund),
     restaurantId: refund.restaurantId?._id,
     restaurantName: refund.restaurantId?.name,
     customerName: refund.userId?.name,

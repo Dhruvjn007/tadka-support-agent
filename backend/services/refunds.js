@@ -5,6 +5,7 @@ import userModel from "../models/userModel.js";
 import { getPaymentProvider } from "../payments/index.js";
 import { HttpError, requireId, requireText } from "../utils/http.js";
 import { STATUS } from "./orderStatus.js";
+import { checkSoon } from "./refundCheck.js";
 import { deletePhotos, savePhotos } from "./refundPhotos.js";
 
 export const REFUND_WINDOW_HOURS = 24;
@@ -110,20 +111,23 @@ export const requestRefund = async ({ photos, idempotencyKey, expectedAmount, ..
 
   const saved = await savePhotos(photos);
   try {
-    return await refundModel.create({
+    const refund = await refundModel.create({
       orderId: order._id,
       userId,
       restaurantId: part.restaurantId,
       items: quote.items,
       reason,
       description: quote.description,
-      photos: saved,
+      photos: saved.map((photo) => photo.name),
+      photoFacts: saved,
       requestedAmount: amount,
       method: order.paymentMethod === "card" ? "card" : "store_credit",
       idempotencyKey: key,
     });
+    checkSoon();
+    return refund;
   } catch (error) {
-    await deletePhotos(saved);
+    await deletePhotos(saved.map((photo) => photo.name));
     if (error.code !== 11000) throw error;
     const winner = await sameRequest();
     if (winner) return winner;

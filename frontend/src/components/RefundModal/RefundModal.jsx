@@ -124,6 +124,7 @@ const RefundModal = ({ url, token, order, parts, restaurants, onClose, onSent })
           <span className="refund-photos-title">
             Photo of the food {nothingArrived ? "(not needed)" : "(required)"}
           </span>
+          {!nothingArrived && <small className="refund-photos-note">Its location is removed. An AI describes it for the restaurant, and the owner decides.</small>}
           <div className="refund-photo-row">
             {photos.map((photo, i) => (
               <button

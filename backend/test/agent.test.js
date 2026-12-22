@@ -2,14 +2,14 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
-import { setup } from "./helpers.js";
+import { picture, setup } from "./helpers.js";
 import { AGENT_SCOPES, issueAgentToken } from "../middleware/agentAuth.js";
 
 let t;
 before(async () => { t = await setup(); });
 after(() => t?.teardown());
 
-const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+const PNG = await (await picture("food")).png().toBuffer();
 const agent = (user, scopes) => issueAgentToken(user._id, scopes).token;
 const call = (user, method, path, body) => t.request(method, `/agent${path}`, { token: agent(user), body });
 const confirm = (as, action, photos = []) => {

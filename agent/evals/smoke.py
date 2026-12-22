@@ -51,9 +51,9 @@ class PacedGemini(GeminiBackend):
         await self._wait(model)
         return await super().generate(model, messages, tools)
 
-    async def classify(self, model, messages):
+    async def classify(self, model, messages, schema):
         await self._wait(model)
-        return await super().classify(model, messages)
+        return await super().classify(model, messages, schema)
 
 
 class Shop:

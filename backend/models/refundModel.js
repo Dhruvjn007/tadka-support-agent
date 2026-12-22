@@ -22,6 +22,18 @@ const refundSchema = new mongoose.Schema(
     reason: { type: String, enum: REASONS, required: true },
     description: { type: String, required: true },
     photos: { type: [String], default: [] }, // private file names, served only through the API
+    // Kept only to compare and date the photos. Same order as "photos".
+    photoFacts: [{ _id: false, fingerprint: { type: String }, takenAt: { type: Date } }],
+    // Hints for the owner. Never shown to the customer or the assistant.
+    check: {
+      state: { type: String, enum: ["waiting", "done", "unavailable"], default: "waiting" },
+      attempts: { type: Number, default: 0 },
+      nextAt: { type: Date, default: Date.now },
+      level: { type: String, enum: ["low", "unclear", "medium", "high"] },
+      points: { type: Number },
+      reasons: { type: [String], default: undefined },
+      report: { type: Object }, // what the model said about the photos
+    },
     requestedAmount: { type: Number, required: true },
     refundedAmount: { type: Number }, // what the owner approved
     method: { type: String, enum: ["card", "store_credit"], required: true },
@@ -43,5 +55,7 @@ refundSchema.index(
   { unique: true, partialFilterExpression: { status: "pending" } }
 );
 refundSchema.index({ restaurantId: 1, status: 1, createdAt: -1 });
+
+refundSchema.index({ "check.state": 1, "check.nextAt": 1 });
 
 export default mongoose.models.refund || mongoose.model("refund", refundSchema);

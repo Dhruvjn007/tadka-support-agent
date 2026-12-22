@@ -1,9 +1,11 @@
 import foodModel from "../models/foodModel.js";
 import restaurantModel from "../models/restaurantModel.js";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { setupCloudinary } from "../config/cloudinary.js";
 import { assertOwnsRestaurant, restaurantScope } from "../middleware/access.js";
+import { cleanPhoto } from "../services/images.js";
 import { handle, HttpError, requireId } from "../utils/http.js";
 
 const { cloudinary, enabled: cloudEnabled } = setupCloudinary();
@@ -38,6 +40,7 @@ const parseTags = (tags) => {
 
 // add food item
 const addFood = handle(async (req, res) => {
+  let savedPath;
   try {
     requireId(req.body.restaurantId, "restaurantId");
     assertOwnsRestaurant(req.user, req.body.restaurantId);
@@ -68,10 +71,15 @@ const addFood = handle(async (req, res) => {
     if (!restaurant?.active) throw new HttpError(400, "Restaurant inactive or not found");
 
     let imageField = null;
+    const image = await cleanPhoto(req.file.buffer, "webp"); // WebP keeps see-through backgrounds
+    const filename = `${crypto.randomUUID()}.webp`;
+    savedPath = path.join(process.cwd(), "uploads", filename);
+    await fs.promises.mkdir(path.dirname(savedPath), { recursive: true });
+    await fs.promises.writeFile(savedPath, image);
 
-    if (req.file.path && cloudEnabled && cloudinary) {
+    if (cloudEnabled && cloudinary) {
       try {
-        const uploaded = await cloudinary.uploader.upload(req.file.path, {
+        const uploaded = await cloudinary.uploader.upload(savedPath, {
           folder: "tadka/foods",
           resource_type: "image",
           overwrite: true,
@@ -79,13 +87,13 @@ const addFood = handle(async (req, res) => {
         imageField = uploaded.secure_url;
       } finally {
         try {
-          fs.unlinkSync(req.file.path);
+          fs.unlinkSync(savedPath);
         } catch {}
       }
     }
 
     if (!imageField) {
-      imageField = req.file.filename;
+      imageField = filename;
     }
 
     const food = new foodModel({
@@ -103,7 +111,7 @@ const addFood = handle(async (req, res) => {
     return res.status(201).json({ success: true, message: "Food Added", data: food });
   } catch (error) {
     // A rejected dish must not leave its photo behind.
-    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    if (savedPath) fs.unlink(savedPath, () => {});
     throw error;
   }
 });

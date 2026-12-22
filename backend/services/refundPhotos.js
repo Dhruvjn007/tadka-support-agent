@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { HttpError } from "../utils/http.js";
+import { cleanPhoto, fingerprint, takenAt } from "./images.js";
 
 export const MAX_PHOTOS = 3;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -9,19 +9,20 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 // Outside "uploads", which is public. These photos are only for the customer, the owner and admins.
 export const photoDir = () => path.resolve(process.env.REFUND_PHOTO_DIR || "private/refund-photos");
 
-// The type is read from the file itself. The name and type the browser sends are ignored.
-const extensionOf = (buffer) => {
-  if (buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return ".jpg";
-  if (buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return ".png";
-  if (buffer.toString("latin1", 0, 4) === "RIFF" && buffer.toString("latin1", 8, 12) === "WEBP") return ".webp";
-  throw new HttpError(400, "Photos must be JPG, PNG or WebP images");
-};
+export const readPhoto = (name) => fs.readFile(path.join(photoDir(), name));
 
+// Keeps a clean copy of each photo, and what is needed later to check it.
 export const savePhotos = async (buffers) => {
-  const files = buffers.map((buffer) => ({ name: `${crypto.randomUUID()}${extensionOf(buffer)}`, buffer }));
+  const photos = await Promise.all(
+    buffers.map(async (buffer) => {
+      const image = await cleanPhoto(buffer);
+      const [print, taken] = await Promise.all([fingerprint(image), takenAt(buffer)]);
+      return { name: `${crypto.randomUUID()}.jpg`, image, fingerprint: print, takenAt: taken };
+    })
+  );
   await fs.mkdir(photoDir(), { recursive: true });
-  await Promise.all(files.map(({ name, buffer }) => fs.writeFile(path.join(photoDir(), name), buffer)));
-  return files.map((file) => file.name);
+  await Promise.all(photos.map(({ name, image }) => fs.writeFile(path.join(photoDir(), name), image)));
+  return photos.map(({ image: _image, ...photo }) => photo);
 };
 
 export const deletePhotos = (names) =>

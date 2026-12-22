@@ -24,6 +24,17 @@ Payments use a built-in fake provider with its own demo page, where you can pay 
 
 Within 24 hours of delivery, a customer can ask for a refund on My Orders, with a photo of the food. The restaurant's owner sees it under Refunds in the portal and approves all of it, part of it, or rejects it. Nothing is refunded automatically. Card orders go back to the card; cash orders become store credit, which is shown to the customer but cannot be spent at checkout yet.
 
+### Photo checks
+
+Every photo is drawn again as a new file, which removes its location and other hidden data. After the request is sent, the shop looks for hints and shows them to the owner:
+
+- the same picture in a request for another order, or on the menu (copies that were resized, brightened or flipped are found; crops of a tenth or more usually are not)
+- a camera date from before the order
+- what Gemini sees: is it food, does it fit the dish, can the problem be seen, signs of editing, a photo of a screen
+- several other requests in 30 days, or a request sent long after delivery
+
+`backend/services/refundSignals.js` turns these into one of four labels. They decide nothing, never accuse anyone, and customers do not see them. If Gemini is busy, the request goes to the owner anyway and the check is tried again for up to an hour and a half. To switch the Gemini part on, set the same `PHOTO_CHECK_SECRET` in `backend/.env` and `agent/.env`.
+
 ## Support assistant
 
 A chat window on the customer site, backed by a separate Python service in `agent/` (FastAPI, LangGraph, Gemini).
@@ -31,7 +42,7 @@ A chat window on the customer site, backed by a separate Python service in `agen
 1. The browser swaps the customer's login for a ten-minute token that opens only the assistant's own routes. The service never sees the login.
 2. Clear messages are routed by code, the rest by the small model. Refunds and complex messages are answered by the main model, simple ones by the small one, and each stands in for the other. Each topic gets only the tools it needs.
 3. Prices, order states and refunds in an answer are compared with the tool results before the customer sees it.
-4. Cancelling and refund requests are only proposed. They happen when the customer presses a button, with their own login. Refund photos go straight to the shop, not to Gemini.
+4. Cancelling and refund requests are only proposed. They happen when the customer presses a button, with their own login. Refund photos go straight to the shop, never through the chat.
 
 To run it, copy `agent/.env.example` to `agent/.env`, fill it in, and set `AGENT_JWT_SECRET` in `backend/.env`. Then, in `agent/`:
 

@@ -16,6 +16,8 @@ INJECTION = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
+ACCUSING = re.compile(r"\b(fraud|fake|scam|cheat|liar|lying to|dishonest|suspicious|forge|deceiv|decepti|mislead)", re.IGNORECASE)
+
 
 def _luhn(digits: str) -> bool:
     total = 0
@@ -34,6 +36,11 @@ def mask_personal(text: str) -> str:
     text = CARD.sub(card, text)
     text = EMAIL.sub("[email removed]", text)
     return PHONE.sub("[phone removed]", text)
+
+
+def neutral(text: str, limit: int = 300) -> str:
+    """A model's words about a photo, for the restaurant. Nothing that accuses the customer gets through."""
+    return "" if ACCUSING.search(text) else mask_personal(text.strip())[:limit]
 
 
 def looks_like_injection(text: str) -> bool:

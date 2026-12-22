@@ -11,7 +11,7 @@ from pymongo import MongoClient
 
 from app.config import Limits, Settings
 from app.main import create_app
-from app.models import RouteChoice
+from app.models import PhotoReport, RouteChoice
 
 ORDER, FOOD, PLACE = "a" * 24, "b" * 24, "c" * 24
 PREFIX = "tadka_agent_test_"
@@ -81,7 +81,17 @@ class FakeModel:
             tool_calls=[{"name": name, "args": args, "id": uuid.uuid4().hex} for name, args in calls],
         )
 
-    async def classify(self, model, messages):
+    async def classify(self, model, messages, schema):
+        if schema is PhotoReport:
+            self.inputs.append(messages)
+            self.models.append(model)
+            step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
+            if isinstance(step, Exception):
+                raise step
+            return PhotoReport(
+                description=step, shows_food=True, dish_match="yes", problem_visible="yes", edited="no", of_a_screen="no",
+                confidence=0.9,
+            )
         self.routed += 1
         if isinstance(self.topic, Exception):
             raise self.topic
@@ -130,7 +140,7 @@ def start(database):
         shop, model = shop or FakeShop(), model or FakeModel(*(script or ["Hello."]))
         # Counted per database, so only the test about it sets a real value.
         limits = {"gemini_requests_per_day": 100000} | limits
-        settings = Settings(mongo_uri=uri, database=name, gemini_api_key="unused", shop_api_url="http://shop.test/api")
+        settings = Settings(mongo_uri=uri, database=name, gemini_api_key="unused", photo_check_secret="photo-secret", shop_api_url="http://shop.test/api")
         app = create_app(settings, Limits(**limits), model, httpx.MockTransport(shop))
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://agent.test")
         async with app.router.lifespan_context(app), client as http:

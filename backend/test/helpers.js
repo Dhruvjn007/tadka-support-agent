@@ -5,10 +5,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import mongoose from "mongoose";
+import sharp from "sharp";
 
 process.env.JWT_SECRET ||= "test-secret";
 process.env.AGENT_JWT_SECRET = "agent-test-secret";
 process.env.PAYMENT_PROVIDER = "fake";
+process.env.PHOTO_CHECK_SECRET = ""; // no photo reader, unless a test starts its own
 process.env.FRONTEND_URL = "http://localhost:5173";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
 process.env.REFUND_PHOTO_DIR = await fs.mkdtemp(path.join(os.tmpdir(), "tadka-test-"));
@@ -31,6 +33,14 @@ const models = {
   Review: (await import("../models/reviewModel.js")).default,
   Ticket: (await import("../models/supportTicketModel.js")).default,
   User: (await import("../models/userModel.js")).default,
+};
+
+// A real picture of coloured patches. Each seed gives a different one.
+export const picture = async (seed) => {
+  const size = 12;
+  const noise = crypto.createHash("shake256", { outputLength: size * size * 3 }).update(String(seed)).digest();
+  const image = sharp(noise, { raw: { width: size, height: size, channels: 3 } });
+  return sharp(await image.resize(480, 360, { fit: "fill", kernel: "cubic" }).png().toBuffer());
 };
 
 export const setup = async () => {

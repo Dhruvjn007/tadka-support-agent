@@ -1,6 +1,8 @@
 """The HTTP side: who is asking, the limits before a model is used, and the live stream."""
 
 import asyncio
+import base64
+import hmac
 import json
 import logging
 import time
@@ -10,9 +12,9 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.mongodb import MongoDBSaver
-from pydantic import BaseModel, Field
+from pydantic import Base64Bytes, BaseModel, Field, ValidationError
 from pymongo import AsyncMongoClient, MongoClient
 
 from . import prompts
@@ -21,7 +23,7 @@ from .graph import Context, build_graph
 from .models import Backend, GeminiBackend, Models, ModelUnavailable
 from .shop import Shop, ShopError
 from .store import Store, now
-from .text import mask_personal
+from .text import mask_personal, neutral
 
 log = logging.getLogger("agent")
 
@@ -29,6 +31,13 @@ log = logging.getLogger("agent")
 class ChatRequest(BaseModel):
     message: str = Field(max_length=20000)
     chatId: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+
+
+class PhotoRequest(BaseModel):
+    reason: str = Field(max_length=30)
+    description: str = Field(max_length=1000)
+    dishes: list[str] = Field(max_length=50)
+    photos: list[Base64Bytes] = Field(min_length=1, max_length=3)
 
 
 def create_app(settings: Settings, limits: Limits, backend: Backend | None = None, shop_transport=None) -> FastAPI:
@@ -121,6 +130,33 @@ def create_app(settings: Settings, limits: Limits, backend: Backend | None = Non
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
+
+    @app.post("/photo-check")
+    async def photo_check(request: Request, authorization: str = Header(default="")):
+        """Only for the shop API. The secret and the size are checked before the photos are read."""
+        secret = settings.photo_check_secret
+        if not secret or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
+            raise HTTPException(401, "Not allowed")
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > limits.photo_request_bytes:
+                raise HTTPException(413, "The photos are too large")
+        try:
+            body = PhotoRequest.model_validate_json(raw)
+        except ValidationError as error:
+            raise HTTPException(400, "Invalid request") from error
+
+        facts = {"dishes": body.dishes, "reason": body.reason, "customer_wrote": mask_personal(body.description)}
+        images = [
+            {"type": "image", "base64": base64.b64encode(photo).decode(), "mime_type": "image/jpeg"} for photo in body.photos
+        ]
+        question = HumanMessage([{"type": "text", "text": json.dumps(facts, ensure_ascii=False)}, *images])
+        try:
+            report, model = await app.state.models.look([SystemMessage(prompts.PHOTO), question])
+        except ModelUnavailable as error:
+            raise HTTPException(503, "The photos could not be checked now") from error
+        return report.model_dump() | {"description": neutral(report.description), "model": model}
 
     async def run_turn(shop: Shop, user_id: str, chat_id: str, text: str):
         def event(data: dict) -> str:

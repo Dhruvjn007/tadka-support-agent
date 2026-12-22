@@ -1,6 +1,6 @@
 # Threat model
 
-Covers the ordering app, refunds and the support assistant (Phases 1 to 4).
+Covers the ordering app, refunds and the support assistant (Phases 1 to 5).
 
 ## What we protect
 
@@ -31,6 +31,11 @@ Customer data (orders, addresses, tickets), money (prices, payment state, refund
 | Restaurant owner | Decides another restaurant's refund, or approves twice | Ownership check; the decision, the order total and the credit change in one transaction | `refunds` |
 | Admin | Approves a refund | Not allowed; only the restaurant's owner decides | `refunds` |
 | Anyone | Opens a refund photo by its address | Photos are outside the public folder and need the right login | `refunds` |
+| Customer | Uploads a harmful or oversized picture | Every picture is redrawn as a new file, with a limit on its pixels; menu photos too | `photos` |
+| Customer | Sends the same photo for another order, or one from the menu | Fingerprints are compared; the owner sees a hint | `photos` |
+| Text inside a photo | Tells the model to approve | The model only fills in a fixed form, and the owner decides | tried on real Gemini |
+| Anyone | Calls the photo reader directly | Needs a secret that only the shop has, checked before the photo is read | `test_photos` |
+| Restaurant owner | Learns who else used a photo | Only "another account" is shown | `photos` |
 | Customer | Talks the assistant into approving a refund, a discount or admin work | Its token has no permission for any of these, whatever the model says | `agent` |
 | Customer | Uses the assistant to see someone else's order or chat | Every route uses the token's customer; chats are tied to one customer | `agent`, `test_agent` |
 | Text in a dish or review | Gives the assistant instructions | Tool results are marked as data; harmful actions still need the customer's button | `test_agent` |
@@ -48,10 +53,10 @@ Every call with an agent token is written to an audit log that the app cannot ch
 | The assistant service uses the same MongoDB login as the shop, so a break-in there could reach shop data | Separate database users (Phase 8) |
 | The audit log is protected by the app, not by the database | Separate database users (Phase 8) |
 | Free Gemini may use what customers write to improve Google's products. Card numbers, emails and phone numbers are masked, but names and addresses are not | Fake customers only |
+| Refund photos go to free Gemini too, which may keep them | Test photos only; use a paid key before real customers |
+| Cropped copies, AI-made pictures and careful edits can pass the photo checks | The owner always decides |
 | No rate limit on login or registration | Before the public deployment (Phase 8) |
 | The login token is kept in browser storage, so a script injection could read it. It expires after 7 days | Accepted for the demo |
 | Demo logins are public in `scripts/seed.js`, including an admin | Use a different admin password in the deployed app (Phase 8) |
-| Uploaded dish photos (menu) are checked by declared type and size, not content | Phase 5 |
-| Refund photos keep hidden details such as location, and reused or edited photos are not detected | Phase 5 |
 | If an owner never answers, the refund request waits forever | Not decided yet |
 | Real Stripe has not been tried, only a stand-in in tests | Optional, before enabling it |

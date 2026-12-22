@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database: str = "tadka_agent"
     shop_api_url: str = "http://localhost:5000/api"
     allowed_origins: str = "http://localhost:5173"
+    photo_check_secret: str = ""  # shared with the shop API; empty switches photo checks off
 
 
 class Limits(BaseSettings):
@@ -36,8 +37,10 @@ class Limits(BaseSettings):
     gemini_requests_per_day: int = 500
     new_chats_until: float = 0.8  # share of the daily requests after which no new chat starts
     first_model_seconds: float = 8  # after this the fallback model answers instead
+    photo_seconds: float = 20  # nobody waits for a photo check, so it may take longer
     model_rest_seconds: float = 60  # how long a failed model is skipped when there is another one
     last_model_retry_seconds: float = 2  # wait before the one retry when there is no other model
     breaker_failures: int = 5
     breaker_seconds: float = 60
-    # Photos (3 of 5 MB each) go straight from the browser to the shop API, which checks them.
+    photo_request_bytes: int = 6_000_000  # up to 3 small copies made by the shop API
+    # The customer's own files (3 of 5 MB each) go from the browser to the shop API, which cleans them first.

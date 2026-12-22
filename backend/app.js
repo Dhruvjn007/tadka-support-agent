@@ -69,6 +69,9 @@ app.get("/", (req, res) => {
 
 // Errors from middleware: bad JSON, an oversized upload, a blocked origin.
 app.use((error, req, res, _next) => {
+  // Read the rest of a refused upload. Otherwise the browser reports a lost connection instead of our message.
+  req.unpipe();
+  req.resume();
   const status = error.message === "Not allowed by CORS" ? 403 : error.name === "MulterError" ? 400 : error.status || 500;
   if (status >= 500) console.error(error);
   const message =

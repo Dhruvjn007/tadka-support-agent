@@ -20,6 +20,24 @@ const STATUS = {
   rejected: { label: 'Rejected', className: 'status-out' },
 }
 
+const LEVELS = {
+  low: 'Nothing unusual found',
+  unclear: 'Photo is hard to judge',
+  medium: 'Worth a closer look',
+  high: 'Please check carefully',
+}
+
+const Hints = ({ check, hasPhoto }) => (
+  <div className={`refund-hints refund-hints--${check.level || 'low'}`}>
+    <p className="refund-hints__title">{check.level ? LEVELS[check.level] : 'Checking...'}</p>
+    {check.description && <p className="refund-text">{check.description}</p>}
+    {check.reasons.length > 0 && <ul>{check.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+    {hasPhoto && check.state === 'waiting' && <p className="muted">AI is still looking at the photo. You can decide without it.</p>}
+    {hasPhoto && check.state === 'unavailable' && <p className="muted">AI could not look at the photo.</p>}
+    <p className="muted">Automatic hints that can be wrong. The customer does not see them. You decide.</p>
+  </div>
+)
+
 // Photos are private, so they are fetched with the login token instead of a plain link.
 const Photo = ({ src, headers, label }) => {
   const [image, setImage] = useState(null)
@@ -116,6 +134,14 @@ const Refunds = ({ url, onChange }) => {
 
   useEffect(() => { load() }, [load])
 
+  // Photo checks take a moment, so look again while one is running.
+  const checking = refunds?.some((refund) => refund.check?.state === 'waiting')
+  useEffect(() => {
+    if (!checking) return undefined
+    const timer = setInterval(load, 10000)
+    return () => clearInterval(timer)
+  }, [checking, load])
+
   const send = async (refund, action, body) => {
     setBusyId(refund._id)
     try {
@@ -187,6 +213,8 @@ const Refunds = ({ url, onChange }) => {
                 ))}
               </div>
             ) : <p className="muted">No photo: the customer says nothing arrived.</p>}
+
+            {refund.check && <Hints check={refund.check} hasPhoto={refund.photoCount > 0} />}
 
             {refund.decisionNote && <p className="order-item-name"><span className="label">Note:</span>{refund.decisionNote}</p>}
             {refund.status === 'pending' && role === 'restaurantOwner' && (
