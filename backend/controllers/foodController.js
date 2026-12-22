@@ -3,7 +3,8 @@ import restaurantModel from "../models/restaurantModel.js";
 import fs from "fs";
 import path from "path";
 import { setupCloudinary } from "../config/cloudinary.js";
-import { filterForOwner } from "../middleware/access.js";
+import { assertOwnsRestaurant, restaurantScope } from "../middleware/access.js";
+import { handle, HttpError, requireId } from "../utils/http.js";
 
 const { cloudinary, enabled: cloudEnabled } = setupCloudinary();
 
@@ -36,17 +37,16 @@ const parseTags = (tags) => {
 };
 
 // add food item
-const addFood = async (req, res) => {
+const addFood = handle(async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ success: false, message: "Image is required" });
-    }
+    requireId(req.body.restaurantId, "restaurantId");
+    assertOwnsRestaurant(req.user, req.body.restaurantId);
+    if (!req.file) throw new HttpError(400, "A JPG, PNG or WebP image is required");
     const {
       name,
       description,
       category,
       restaurantId,
-      cityId,
       tags,
     } = req.body;
     const price = Number(req.body.price);
@@ -58,18 +58,14 @@ const addFood = async (req, res) => {
       !trimmedName ||
       !trimmedDesc ||
       !category ||
-      Number.isNaN(price)
+      !(price > 0)
     ) {
-      return res.status(400).json({ success: false, message: "Missing required fields" });
+      throw new HttpError(400, "Missing required fields");
     }
 
     // The restaurant must be active
-    if (restaurantId) {
-      const rest = await restaurantModel.findById(restaurantId);
-      if (!rest || rest.active === false) {
-        return res.status(400).json({ success: false, message: "Restaurant inactive or not found" });
-      }
-    }
+    const restaurant = await restaurantModel.findById(restaurantId);
+    if (!restaurant?.active) throw new HttpError(400, "Restaurant inactive or not found");
 
     let imageField = null;
 
@@ -98,62 +94,40 @@ const addFood = async (req, res) => {
       price,
       category,
       image: imageField,
-      restaurantId: restaurantId || null,
-      cityId: cityId || null,
+      restaurantId,
+      cityId: restaurant.cityId,
       tags: parseTags(tags),
     });
 
     await food.save();
     return res.status(201).json({ success: true, message: "Food Added", data: food });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ success: false, message: "Error" });
+    // A rejected dish must not leave its photo behind.
+    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    throw error;
   }
-};
+});
 
 // all food list (optional filter by city/restaurant/category)
-const listFood = async (req, res) => {
-  try {
-    const baseFilter = {};
-    if (req.query.cityId) baseFilter.cityId = req.query.cityId;
-    if (req.query.restaurantId) baseFilter.restaurantId = req.query.restaurantId;
-    if (req.query.category) baseFilter.category = req.query.category;
+const listFood = handle(async (req, res) => {
+  const filter = {};
+  if (req.query.cityId) filter.cityId = requireId(req.query.cityId, "cityId");
+  if (req.query.category) filter.category = String(req.query.category);
 
-    const filter = filterForOwner(req.user, baseFilter);
-    const isAdmin = req.user?.role === "admin";
-
-    if (!isAdmin) {
-      const restaurantQuery = {};
-      if (filter.cityId) restaurantQuery.cityId = filter.cityId;
-      if (filter.restaurantId) restaurantQuery._id = filter.restaurantId;
-      restaurantQuery.active = true;
-
-      // Combine with the ids filterForOwner allowed
-      if (filter.restaurantId && typeof filter.restaurantId === "object" && filter.restaurantId.$in) {
-        restaurantQuery._id = { $in: filter.restaurantId.$in };
-      }
-
-      const activeRestaurants = await restaurantModel.find(restaurantQuery, { _id: 1 });
-      const allowedIds = activeRestaurants.map((r) => r._id);
-      if (!allowedIds.length) {
-        return res.json({ success: true, data: [] });
-      }
-      filter.restaurantId = { $in: allowedIds };
-    }
-
-    const foods = await foodModel.find(filter);
-    return res.json({ success: true, data: foods });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ success: false, message: "Error" });
+  const scope = restaurantScope(req.user, req.query.restaurantId);
+  if (scope) filter.restaurantId = { $in: scope };
+  if (req.user?.role !== "admin") {
+    const active = await restaurantModel.find({ active: true, ...(scope && { _id: { $in: scope } }) }, { _id: 1 });
+    filter.restaurantId = { $in: active.map((r) => r._id) };
   }
-};
+  res.json({ success: true, data: await foodModel.find(filter) });
+});
 
 // remove food item
-const removeFood = async (req, res) => {
-  try {
-    const food = await foodModel.findById(req.body.id);
-    if (!food) return res.json({ success: false, message: "Not found" });
+const removeFood = handle(async (req, res) => {
+    const food = await foodModel.findById(requireId(req.body.id));
+    if (!food) throw new HttpError(404, "Dish not found");
+    assertOwnsRestaurant(req.user, food.restaurantId);
 
     const isUrl = typeof food.image === "string" && /^https?:\/\//i.test(food.image);
 
@@ -169,16 +143,12 @@ const removeFood = async (req, res) => {
       }
     } else if (food.image) {
       // Stored locally: delete the file
-      const localPath = path.join(process.cwd(), "uploads", food.image);
+      const localPath = path.join(process.cwd(), "uploads", path.basename(food.image));
       fs.unlink(localPath, () => {});
     }
 
     await foodModel.findByIdAndDelete(req.body.id);
     return res.json({ success: true, message: "Food Removed" });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ success: false, message: "Error" });
-  }
-};
+});
 
 export { addFood, listFood, removeFood };

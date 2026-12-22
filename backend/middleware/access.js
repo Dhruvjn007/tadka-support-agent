@@ -1,30 +1,26 @@
-export const requireOwnerOrAdmin = (req, res, next) => {
-  const user = req.user;
-  if (!user) return res.status(401).json({ success: false, message: "Not authorized" });
-  if (user.role === "admin") return next();
+import { HttpError, requireId } from "../utils/http.js";
 
-  const allowed = user.restaurantIds || [];
-  const restaurantId =
-    req.body.restaurantId ||
-    req.query.restaurantId ||
-    req.params.restaurantId ||
-    req.body.id ||
-    req.params.id ||
-    req.query.id;
-
-  if (user.role === "restaurantOwner") {
-    if (!restaurantId || allowed.find((id) => id.toString() === restaurantId.toString())) {
-      return next();
-    }
-    return res.status(403).json({ success: false, message: "Not allowed for this restaurant" });
-  }
+const requireRole = (...roles) => (req, res, next) => {
+  if (roles.includes(req.user?.role)) return next();
   return res.status(403).json({ success: false, message: "Not allowed" });
 };
 
-export const filterForOwner = (user, filter = {}, field = "restaurantId") => {
-  if (user?.role === "restaurantOwner") {
-    const allowed = user.restaurantIds || [];
-    return { ...filter, [field]: { $in: allowed } };
-  }
-  return filter;
+export const requireAdmin = requireRole("admin");
+
+// Checks the role only. Controllers check which restaurant is being touched.
+export const requireOwnerOrAdmin = requireRole("admin", "restaurantOwner");
+
+export const assertOwnsRestaurant = (user, restaurantId) => {
+  if (user.role === "admin") return;
+  if (user.role === "restaurantOwner" && restaurantId && user.restaurantIds.includes(String(restaurantId))) return;
+  throw new HttpError(403, "Not allowed for this restaurant");
+};
+
+// Restaurants a request may see: null means all of them.
+export const restaurantScope = (user, requestedId) => {
+  if (requestedId) requireId(requestedId, "restaurantId");
+  if (user?.role !== "restaurantOwner") return requestedId ? [requestedId] : null;
+  if (!requestedId) return user.restaurantIds;
+  assertOwnsRestaurant(user, requestedId);
+  return [requestedId];
 };

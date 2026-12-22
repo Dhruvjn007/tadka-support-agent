@@ -6,13 +6,13 @@ import {
   toggleRestaurant,
 } from "../controllers/restaurantController.js";
 import authMiddleware, { optionalAuth } from "../middleware/auth.js";
-import { requireOwnerOrAdmin } from "../middleware/access.js";
+import { requireAdmin, requireOwnerOrAdmin } from "../middleware/access.js";
 
 const restaurantRouter = express.Router();
 
-restaurantRouter.post("/add", authMiddleware, requireOwnerOrAdmin, addRestaurant);
+restaurantRouter.post("/add", authMiddleware, requireAdmin, addRestaurant);
 restaurantRouter.get("/list", optionalAuth, listRestaurants);
 restaurantRouter.post("/toggle", authMiddleware, requireOwnerOrAdmin, toggleRestaurant);
-restaurantRouter.delete("/:id", authMiddleware, requireOwnerOrAdmin, deleteRestaurant);
+restaurantRouter.delete("/:id", authMiddleware, requireAdmin, deleteRestaurant);
 
 export default restaurantRouter;

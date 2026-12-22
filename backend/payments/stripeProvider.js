@@ -11,8 +11,13 @@ export const getStripe = () => {
   return client;
 };
 
+export const setStripeForTests = (stub) => {
+  client = stub;
+};
+
 export const stripeProvider = {
   name: "stripe",
+
   async createCheckout({ order, successUrl, cancelUrl }) {
     const orderId = order._id.toString();
     const session = await getStripe().checkout.sessions.create({
@@ -24,7 +29,7 @@ export const stripeProvider = {
           price_data: {
             currency: "inr",
             product_data: { name: `Tadka order #${orderId.slice(-6)}` },
-            unit_amount: Math.round(order.total * 100), // paise
+            unit_amount: Math.round(order.total * 100),
           },
         },
       ],
@@ -33,6 +38,24 @@ export const stripeProvider = {
       client_reference_id: orderId,
       metadata: { orderId },
     });
-    return { url: session.url };
+    return { url: session.url, sessionId: session.id };
+  },
+
+  async getPayment(sessionId) {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    const status =
+      session.payment_status === "paid" ? "paid" : session.status === "expired" ? "cancelled" : "open";
+    return {
+      status,
+      paymentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+      orderId: session.client_reference_id,
+      amountPaise: session.amount_total,
+      currency: session.currency,
+    };
+  },
+
+  async cancelCheckout(sessionId) {
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    if (session.status === "open") await getStripe().checkout.sessions.expire(sessionId);
   },
 };

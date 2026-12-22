@@ -57,21 +57,9 @@ const PaymentModal = ({ onClose, draft }) => {
 
     const payload = {
       address: data.address || {},
-      items: data.items.map((i) => ({
-        foodId: i._id,
-        name: i.name,
-        price: i.price,
-        quantity: i.quantity,
-        restaurantId: i.restaurantId,
-      })),
-      amount: total,
-      subTotal: subtotal,
-      deliveryFee: delivery,
+      items: data.items.map((i) => ({ foodId: i._id, quantity: i.quantity })),
       promoCode: data.promoCode,
-      promoDiscount: discount,
-      deliveryType: data.deliveryType || "driver",
-      total,
-      paymentMethod: method,
+      expectedTotal: total,
     };
 
     if (method === "card") {

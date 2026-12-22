@@ -7,6 +7,7 @@ import PlaceOrder from './pages/PlaceOrder/PlaceOrder'
 import Footer from './components/Footer/Footer'
 import LoginPopup from './components/LoginPopup/LoginPopup'
 import Verify from './pages/Verify/Verify'
+import DemoPayment from './pages/DemoPayment/DemoPayment'
 import MyOrders from './pages/MyOrders/MyOrders'
 import Profile from './pages/Profile/Profile'
 import ScrollToHash from './components/ScrollToHash'
@@ -26,6 +27,7 @@ const App = () => {
           <Route path='/myorders' element={<MyOrders />} />
           <Route path='/profile' element={<Profile />} />
           <Route path='/verify' element={<Verify />} />
+          <Route path='/pay' element={<DemoPayment />} />
         </Routes>
       </div>
       <Footer />

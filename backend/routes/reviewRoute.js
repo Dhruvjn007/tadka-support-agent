@@ -1,4 +1,6 @@
 import express from "express";
+import authMiddleware, { optionalAuth } from "../middleware/auth.js";
+import { requireAdmin } from "../middleware/access.js";
 import {
   addReview,
   listReviews,
@@ -7,8 +9,8 @@ import {
 
 const reviewRouter = express.Router();
 
-reviewRouter.post("/add", addReview);
-reviewRouter.get("/list", listReviews);
-reviewRouter.post("/approve", approveReview);
+reviewRouter.post("/add", authMiddleware, addReview);
+reviewRouter.get("/list", optionalAuth, listReviews);
+reviewRouter.post("/approve", authMiddleware, requireAdmin, approveReview);
 
 export default reviewRouter;

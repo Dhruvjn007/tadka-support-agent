@@ -1,53 +1,31 @@
-import userModel from "../models/userModel.js"
+import foodModel from "../models/foodModel.js";
+import userModel from "../models/userModel.js";
+import { MAX_QUANTITY } from "../services/pricing.js";
+import { handle, HttpError, requireId } from "../utils/http.js";
 
-// add items to user cart
-const addToCart = async (req,res) => {
-    try {
-        let userData = await userModel.findById(req.body.userId);
-        let cartData = await userData.cartData;
-        if (!cartData[req.body.itemId])
-        {
-            cartData[req.body.itemId] = 1;
-        }
-        else{
-            cartData[req.body.itemId] += 1;
-        }
-        await userModel.findByIdAndUpdate(req.body.userId,{cartData})
-        res.json({success:true,message:"Added to cart"});
-    } catch (error) {
-        console.log(error);
-        res.json({success:false,message:"Error"})
-    }
-}
+// Each change is one atomic update, so quick clicks cannot overwrite each other.
+const addToCart = handle(async (req, res) => {
+  const id = requireId(req.body.itemId, "itemId");
+  if (!(await foodModel.exists({ _id: id, active: true }))) throw new HttpError(404, "Dish not found");
 
+  const field = `cartData.${id}`;
+  const result = await userModel.updateOne(
+    { _id: req.user.id, $or: [{ [field]: { $exists: false } }, { [field]: { $lt: MAX_QUANTITY } }] },
+    { $inc: { [field]: 1 } }
+  );
+  if (!result.matchedCount) throw new HttpError(400, `At most ${MAX_QUANTITY} of one dish per order`);
+  res.json({ success: true, message: "Added to cart" });
+});
 
-// remove items from user cart
-const removeFromCart = async (req,res) => {
-    try {
-        let userData = await userModel.findById(req.body.userId);
-        let cartData = await userData.cartData;
-        if (cartData[req.body.itemId]>0){
-            cartData[req.body.itemId] -= 1;
-        }
-        await userModel.findByIdAndUpdate(req.body.userId,{cartData});
-        res.json({success:true,message:"Removed from cart"})
-    } catch (error) {
-        console.log(error);
-        res.json({success:false,message:"Error"})
-        
-    }
-}
+const removeFromCart = handle(async (req, res) => {
+  const field = `cartData.${requireId(req.body.itemId, "itemId")}`;
+  await userModel.updateOne({ _id: req.user.id, [field]: { $gt: 0 } }, { $inc: { [field]: -1 } });
+  res.json({ success: true, message: "Removed from cart" });
+});
 
-// fetch user cart data
-const getCart = async (req,res) => {
-    try {
-        let userData = await userModel.findById(req.body.userId);
-        let cartData = await userData.cartData;
-        res.json({success:true,cartData})
-    } catch (error) {
-        console.log(error);
-        res.json({success:false,message:"Error"})
-    }
-}
+const getCart = handle(async (req, res) => {
+  const user = await userModel.findById(req.user.id);
+  res.json({ success: true, cartData: user.cartData || {} });
+});
 
-export {addToCart,removeFromCart,getCart}
+export { addToCart, removeFromCart, getCart };

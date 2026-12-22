@@ -33,6 +33,9 @@ const subOrderSchema = new mongoose.Schema(
     restaurantId: { type: mongoose.Schema.Types.ObjectId, ref: "restaurant" },
     items: [orderItemSchema],
     status: { type: String, default: "Food Processing" },
+    subTotal: { type: Number, default: 0 },
+    promoDiscount: { type: Number, default: 0 },
+    total: { type: Number, default: 0 },
     deliveryType: { type: String, enum: ["driver"] },
     deliveryFee: { type: Number, default: 0 },
     etaMinutes: { type: Number },
@@ -56,13 +59,17 @@ const orderSchema = new mongoose.Schema({
     promoDiscount:{type:Number,default:0},
     subTotal:{type:Number},
     total:{type:Number},
-    paymentIntentId:{type:String},
+    paymentProvider:{type:String},
+    paymentSessionId:{type:String,index:true},
+    paymentIntentId:{type:String}, // needed to refund the payment
     deliveryPhase:{type:String, enum:["at_restaurant","delivering","delivered"], default:"at_restaurant"},
     driverId:{type:String},
     route:{type:[coordinateSchema], default: []},
     statusTimeline:{type:[statusTimelineSchema], default: []},
     subOrders:{type:[subOrderSchema], default: []},
-})
+}, { optimisticConcurrency: true })
+
+orderSchema.index({ userId: 1, date: -1 })
 
 const orderModel = mongoose.models.order || mongoose.model("order",orderSchema)
 export default orderModel;

@@ -2,7 +2,7 @@
 
 A food delivery app that will get an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
 
-**Status:** Phase 1 (base app and rebrand) is done. There is no AI agent or refund flow yet.
+**Status:** Phases 1 and 2 (base app, then security fixes) are done. There is no AI agent or refund flow yet.
 
 | Folder | What it is | Local address |
 |---|---|---|
@@ -17,11 +17,26 @@ A food delivery app that will get an AI customer support agent: order help, trac
 3. Add the demo data: `npm run seed` in `backend`. Demo logins are listed in `backend/scripts/seed.js`.
 4. Start each part: `npm run server` in `backend`, and `npm run dev` in `frontend` and `admin`.
 
-Payments use a built-in fake provider that needs no account and always succeeds. Set `PAYMENT_PROVIDER=stripe` and a Stripe test key to use Stripe Checkout.
+Payments use a built-in fake provider with its own demo page, where you can pay or cancel. It needs no account. Set `PAYMENT_PROVIDER=stripe` and a Stripe test key to use Stripe Checkout.
 
-## Known problems in the base code
+## Tests
 
-These are fixed in Phase 2. Do not deploy before then: some routes trust a user ID, prices or a payment result sent by the browser. The dashboard also overstates revenue when an order has a discount or several restaurants.
+`npm test` in `backend`. The tests use the server in `MONGO_URI` (or `MONGO_TEST_URI`), create temporary databases named `tadka_test_...` and delete them at the end. They never touch the app's own database.
+
+## Found and fixed in the base code
+
+| Problem | Fix |
+|---|---|
+| Sending someone's `userId` let you act as them | The user comes only from the login token |
+| Support tickets had no login check | Login required; customers see only their own |
+| Prices and totals came from the browser | Orders are priced from the database |
+| Card orders were saved as paid before payment | Paid only after the provider confirms |
+| Anyone could mark an order paid, or delete it | Login, ownership and a provider check |
+| The payment ID was never saved | Saved, so a payment can be refunded |
+| Cities and reviews were open to everyone | Admin or order owner only |
+| Revenue counted delivery once per restaurant and ignored discounts | Revenue equals what customers paid |
+
+See the [threat model](docs/threat-model.md) for remaining gaps and [decisions](docs/decisions.md) for the reasons behind main choices.
 
 ## Credit
 

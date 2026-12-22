@@ -19,6 +19,8 @@ const MyOrders = () => {
 
   const translateStatus = (statusRaw) => {
     const s = (statusRaw || "").toLowerCase();
+    if (s.includes("awaiting")) return "Awaiting payment";
+    if (s.includes("cancelled")) return "Cancelled";
     if (s.includes("delivered")) return "Delivered";
     if (s.includes("out for delivery")) return "Out for delivery";
     return "Food Processing";
@@ -52,7 +54,7 @@ const MyOrders = () => {
       // attach ratings to orders
       let reviewsMap = {};
       try {
-        const revRes = await axios.get(`${url}/api/review/list`);
+        const revRes = await axios.get(`${url}/api/review/list`, { headers: { token } });
         const revs = Array.isArray(revRes.data?.data) ? revRes.data.data : [];
         // keep the newest review for each order
         reviewsMap = revs.reduce((acc, r) => {
@@ -116,7 +118,6 @@ const MyOrders = () => {
         `${url}/api/review/add`,
         {
           orderId: order._id,
-          userId: order.userId,
           restaurantId: order.items?.[0]?.restaurantId,
           rating: ratingFood,
           ratingDriver,
@@ -124,7 +125,7 @@ const MyOrders = () => {
         },
         { headers: { token } }
       );
-      alert("Review submitted");
+      alert("Thanks! Your review will appear once it is approved.");
       setData((prev) =>
         prev.map((o) =>
           (o._id || "") === (order._id || "") ? { ...o, ratingFood, ratingDriver } : o
@@ -151,7 +152,6 @@ const MyOrders = () => {
       await axios.post(
         `${url}/api/support/create`,
         {
-          userId: order.userId,
           orderId: order._id,
           subject,
           message,
@@ -217,6 +217,7 @@ const MyOrders = () => {
           let statusClass = "status-processing";
           if (status.includes("out for delivery")) statusClass = "status-out";
           else if (status.includes("delivered")) statusClass = "status-delivered";
+          else if (status.includes("awaiting") || status.includes("cancelled")) statusClass = "status-inactive";
 
           const hasReview = status.includes("delivered");
           const ratingFood = order?.ratingFood;

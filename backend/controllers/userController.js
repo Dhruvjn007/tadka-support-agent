@@ -7,6 +7,9 @@ import restaurantModel from "../models/restaurantModel.js";
 // login user
 const loginUser = async (req,res) => {
     const {email,password} = req.body;
+    if (typeof email !== "string" || typeof password !== "string") {
+        return res.status(400).json({success:false,message:"Email and password are required"})
+    }
     try {
         const user = await userModel.findOne({email})
 
@@ -46,13 +49,17 @@ const createToken = (user) => {
         role: user.role || "user",
         restaurantIds: user.restaurantIds || [],
       },
-      process.env.JWT_SECRET
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
     );
 }
 
 // register user
 const registerUser = async (req,res) => {
     const {name,password,email} = req.body;
+    if (typeof email !== "string" || typeof password !== "string" || typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({success:false,message:"Name, email and password are required"})
+    }
     try {
         //checking if user already exists
         const exists = await userModel.findOne({email});

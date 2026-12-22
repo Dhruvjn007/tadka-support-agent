@@ -96,6 +96,7 @@ const Orders = ({ url }) => {
         url + `/api/order/delivery/${orderId}`,
         {
           phase: nextPhase,
+          restaurantId: selectedRestaurant === 'all' ? undefined : selectedRestaurant,
           driverId: draft.driverId,
         },
         { headers },

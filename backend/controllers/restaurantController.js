@@ -4,7 +4,7 @@ import orderModel from "../models/orderModel.js";
 import promotionModel from "../models/promotionModel.js";
 import reviewModel from "../models/reviewModel.js";
 import userModel from "../models/userModel.js";
-import { filterForOwner } from "../middleware/access.js";
+import { restaurantScope } from "../middleware/access.js";
 
 const addRestaurant = async (req, res) => {
   try {
@@ -59,7 +59,8 @@ const listRestaurants = async (req, res) => {
       baseFilter.active = true;
     }
 
-    const filter = filterForOwner(req.user, baseFilter, "_id");
+    const scope = restaurantScope(req.user);
+    const filter = scope ? { ...baseFilter, _id: { $in: scope } } : baseFilter;
     const restaurants = await restaurantModel.find(filter).sort({ name: 1 });
     return res.json({ success: true, data: restaurants });
   } catch (error) {

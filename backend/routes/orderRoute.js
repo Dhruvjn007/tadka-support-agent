@@ -16,7 +16,7 @@ const orderRouter = express.Router();
 
 orderRouter.post("/place", authMiddleware, placeOrder);
 orderRouter.post("/place-cod", authMiddleware, placeOrderCOD);
-orderRouter.post("/verify", verifyOrder);
+orderRouter.post("/verify", authMiddleware, verifyOrder);
 orderRouter.post("/userorders", authMiddleware, userOrders);
 orderRouter.get("/list", authMiddleware, requireOwnerOrAdmin, listOrders);
 orderRouter.get("/metrics/revenue", authMiddleware, requireOwnerOrAdmin, revenueMetrics);

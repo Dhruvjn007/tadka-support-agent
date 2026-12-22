@@ -197,6 +197,8 @@ const Profile = () => {
   const shortId = (activeOrder?._id || "").slice(-6);
   const statusText = (() => {
     const s = (activeOrder?.status || "").toLowerCase();
+    if (s.includes("awaiting")) return "Awaiting Payment";
+    if (s.includes("cancelled")) return "Cancelled";
     if (s.includes("out for delivery")) return "Out For Delivery";
     if (s.includes("delivered")) return "Delivered";
     return "Food Processing";
@@ -209,10 +211,11 @@ const Profile = () => {
   })();
 
   const metrics = useMemo(() => {
+    if (/awaiting|cancelled/i.test(activeOrder?.status || "")) return { eta: "--" };
     if (phase === "delivered") return { eta: "Delivered" };
     if (phase === "delivering") return { eta: "8-12 min" };
     return { eta: "12-18 min" };
-  }, [phase]);
+  }, [phase, activeOrder]);
 
   if (!token) {
     return (

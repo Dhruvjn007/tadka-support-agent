@@ -33,6 +33,7 @@ const PlaceOrder = () => {
   const [draft, setDraft] = useState(null);
   const [promoCode, setPromoCode] = useState("");
   const [promoDiscount, setPromoDiscount] = useState(0);
+  const [appliedCode, setAppliedCode] = useState("");
   const [applying, setApplying] = useState(false);
   const [promoMessage, setPromoMessage] = useState("");
 
@@ -52,12 +53,9 @@ const PlaceOrder = () => {
     return items;
   }, [food_list, cartItems]);
 
-  const firstRestaurantId = orderItems[0]?.restaurantId || null;
-  const firstCityId = orderItems[0]?.cityId || null;
-
   const subtotal = useMemo(() => getTotalCartAmount(), [getTotalCartAmount, cartItems, food_list]);
   const delivery = subtotal === 0 ? 0 : DELIVERY_FEE;
-  const total = Math.max(0, subtotal + delivery - promoDiscount);
+  const total = Math.max(0, Math.round((subtotal + delivery - promoDiscount) * 100) / 100);
 
   const applyPromo = async () => {
     if (!promoCode?.trim()) {
@@ -68,9 +66,7 @@ const PlaceOrder = () => {
     try {
       const body = {
         code: promoCode.trim(),
-        subTotal: subtotal,
-        restaurantId: firstRestaurantId,
-        cityId: firstCityId,
+        items: orderItems.map((i) => ({ foodId: i._id, quantity: i.quantity })),
       };
       const res = await axios.post(
         `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/promo/apply`,
@@ -78,7 +74,8 @@ const PlaceOrder = () => {
       );
       if (res.data?.success) {
         setPromoDiscount(res.data.discount || 0);
-        setPromoMessage("Applied" + ` ${promoCode.toUpperCase()}`);
+        setAppliedCode(res.data.code);
+        setPromoMessage(`Applied ${res.data.code}`);
       } else {
         setPromoDiscount(0);
         setPromoMessage(res.data?.message || "Promo not valid");
@@ -102,7 +99,7 @@ const PlaceOrder = () => {
       amount: total,
       subTotal: subtotal,
       deliveryFee: delivery,
-      promoCode,
+      promoCode: appliedCode,
       promoDiscount,
       deliveryType: "driver",
     };
@@ -276,7 +273,12 @@ const PlaceOrder = () => {
                 id="promo"
                 type="text"
                 value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
+                onChange={(e) => {
+                  setPromoCode(e.target.value);
+                  setPromoDiscount(0);
+                  setAppliedCode("");
+                  setPromoMessage("");
+                }}
                 placeholder="WELCOME10"
               />
               <button type="button" onClick={applyPromo} disabled={applying}>

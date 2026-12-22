@@ -1,0 +1,4 @@
+.demo-payment{ min-height: 60vh; display: grid; place-items: center; padding: 24px 16px; }
+.demo-payment-card{ width: min(420px, 100%); padding: 28px; text-align: center; }
+.demo-payment-amount{ margin: 20px 0; font-size: 34px; font-weight: 800; color: var(--light-text); }
+.demo-payment-actions{ display: grid; gap: 10px; }
