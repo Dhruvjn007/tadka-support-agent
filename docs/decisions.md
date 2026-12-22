@@ -18,4 +18,5 @@
 | Answers appear at once, with live progress before that | Streaming word by word would show text before it is checked |
 | Old tool results are dropped after each answer | They go out of date; the assistant looks things up again |
 | Illness and allergy messages are handled by code | They reach a person even when Gemini is down |
-| If the main model is slow or used up, the small one answers | On the free tier `gemini-4-hydrogen` allows 20 requests a day, and one message needs 2 to 4 |
+| Refunds and complex messages go to `gemini-4-helium`, the rest to `gemini-3.5-flash-lite` | Of the models our free key could use in December 2026, helium was the quickest that got a refund request right. It allows 20 free requests a day, about 7 refund messages, and is sometimes overloaded; then the other model answers |
+| One Gemini key, no switching between keys | Google counts limits per project, not per key, and does not allow going around them |

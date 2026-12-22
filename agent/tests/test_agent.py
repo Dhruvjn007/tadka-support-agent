@@ -261,11 +261,12 @@ async def test_daily_gemini_limit(start):
         assert chat.model.inputs == []
 
 
-async def test_fallback_model_then_circuit_breaker(start):
+async def test_fallback_model_then_circuit_breaker(start, monkeypatch):
+    monkeypatch.setattr("app.graph.COMPLEX_TOPICS", {"tracking"})
     down = RuntimeError("429")
     async with start(down, LIST, "Cooking.", breaker_failures=4, breaker_seconds=2, model_rest_seconds=0) as chat:
         assert await chat.say("Where is my order?") == "Cooking."
-        assert chat.model.models[:2] == ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+        assert chat.model.models[:2] == ["gemini-4-helium", "gemini-3.5-flash-lite"]
 
         chat.model.script = [down]
         for _ in range(2):
@@ -278,23 +279,25 @@ async def test_fallback_model_then_circuit_breaker(start):
         assert await chat.say("Where is my order?") == "Back again."
 
 
-async def test_slow_model_is_replaced_and_rested(start):
+async def test_slow_model_is_replaced_and_rested(start, monkeypatch):
+    monkeypatch.setattr("app.graph.COMPLEX_TOPICS", {"tracking"})
     class SlowMain(FakeModel):
         async def generate(self, model, messages, tools):
-            self.delay = 5 if model == "gemini-4-hydrogen" else 0
+            self.delay = 5 if model == "gemini-4-helium" else 0
             return await super().generate(model, messages, tools)
 
     async with start(model=SlowMain("Cooking."), first_model_seconds=0.3) as chat:
         assert await chat.say("Where is my order?") == "Cooking."
         assert await chat.say("Where is my order?") == "Cooking."
-        assert chat.model.models == ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]
+        assert chat.model.models == ["gemini-4-helium", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]
         assert (await chat.trace())["steps"][-1]["model"] == "gemini-3.5-flash-lite"
 
 
-async def test_a_used_up_model_is_left_alone(start):
+async def test_a_used_up_model_is_left_alone(start, monkeypatch):
+    monkeypatch.setattr("app.graph.COMPLEX_TOPICS", {"tracking"})
     class UsedUpMain(FakeModel):
         async def generate(self, model, messages, tools):
-            if model == "gemini-4-hydrogen":
+            if model == "gemini-4-helium":
                 self.models.append(model)
                 raise RuntimeError("429 requests per day limit exceeded")
             return await super().generate(model, messages, tools)
@@ -302,14 +305,14 @@ async def test_a_used_up_model_is_left_alone(start):
     async with start(model=UsedUpMain(RuntimeError("503"), "Cooking."), last_model_retry_seconds=0.1, model_rest_seconds=0.1) as chat:
         for _ in range(3):
             assert await chat.say("Where is my order?") == "Cooking."
-        assert chat.model.models.count("gemini-4-hydrogen") == 1
+        assert chat.model.models.count("gemini-4-helium") == 1
 
 
 async def test_after_an_overload_the_model_that_recovers_first_is_retried(start):
     class Busy(FakeModel):
         async def classify(self, model, messages):
             self.models.append(model)
-            if model == "gemini-4-hydrogen":
+            if model == "gemini-4-helium":
                 raise RuntimeError("429 requests per day limit exceeded")
             if self.models.count(model) == 1:
                 raise RuntimeError("503 high demand")
@@ -317,7 +320,29 @@ async def test_after_an_overload_the_model_that_recovers_first_is_retried(start)
 
     async with start(model=Busy("We have rolls.", route="ordering"), last_model_retry_seconds=0.1) as chat:
         assert await chat.say("Any rolls?") == "We have rolls."
-        assert chat.model.models[:3] == ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+        assert chat.model.models[:3] == ["gemini-3.5-flash-lite", "gemini-4-helium", "gemini-3.5-flash-lite"]
+
+
+async def test_complex_requests_get_the_main_model_and_simple_ones_the_small_one(start):
+    main, small = "gemini-4-helium", "gemini-3.5-flash-lite"
+    async with start(LIST, "Cooking.") as chat:
+        await chat.say("Where is my order?")
+        assert chat.model.models == [small, small]
+    async with start(model=FakeModel(LIST, "Which dish?", route="refund")) as chat:
+        await chat.say("My food was cold")
+        assert chat.model.models == [main, main]
+    async with start(model=FakeModel("Sure.", route="ordering", is_complex=True)) as chat:
+        await chat.say("Dinner for six under 900, two vegan, no mushrooms")
+        assert chat.model.models == [main]
+    async with start(("switch_topic", {"topic": "refund"}), "What happened?") as chat:
+        await chat.say("Where is my order?")
+        assert chat.model.models == [small, main], "it moves up when the topic turns into a refund"
+    async with start("It costs ₹5000.", "Please check My Orders.") as chat:
+        await chat.say("Where is my order?")
+        assert chat.model.models == [small, main], "a wrong answer is rewritten by the better model"
+    async with start(RuntimeError("503"), "Cooking.") as chat:
+        assert await chat.say("Where is my order?") == "Cooking."
+        assert chat.model.models == [small, main], "each stands in for the other"
 
 
 async def test_shop_down(start):

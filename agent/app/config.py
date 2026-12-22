@@ -5,8 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     gemini_api_key: str = ""
-    main_model: str = "gemini-4-hydrogen"
-    small_model: str = "gemini-3.5-flash-lite"  # routing, summaries and fallback
+    main_model: str = "gemini-4-helium"  # refunds and complex requests
+    small_model: str = "gemini-3.5-flash-lite"  # everything else, routing and summaries
     mongo_uri: str = ""
     database: str = "tadka_agent"
     shop_api_url: str = "http://localhost:5000/api"

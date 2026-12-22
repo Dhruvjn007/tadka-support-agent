@@ -62,8 +62,9 @@ class FakeShop:
 class FakeModel:
     """Plays a script: text is a reply, a tuple is a tool call, an exception is a failure."""
 
-    def __init__(self, *script, route="tracking", confidence=1.0, delay=0):
+    def __init__(self, *script, route="tracking", confidence=1.0, delay=0, is_complex=False):
         self.script, self.topic, self.confidence, self.delay = list(script), route, confidence, delay
+        self.is_complex = is_complex
         self.inputs, self.tools, self.models, self.routed = [], [], [], 0
 
     async def generate(self, model, messages, tools):
@@ -84,7 +85,7 @@ class FakeModel:
         self.routed += 1
         if isinstance(self.topic, Exception):
             raise self.topic
-        return RouteChoice(route=self.topic, confidence=self.confidence)
+        return RouteChoice(route=self.topic, confidence=self.confidence, complex=self.is_complex)
 
 
 class Chat:

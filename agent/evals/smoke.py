@@ -40,13 +40,12 @@ class PacedGemini(GeminiBackend):
 
     def __init__(self, settings):
         super().__init__(settings)
-        self._small, self._next = settings.small_model, 0.0
+        self._next = {}
 
     async def _wait(self, model):
-        if model == self._small:
-            start = max(time.monotonic(), self._next)
-            self._next = start + SECONDS_BETWEEN
-            await asyncio.sleep(start - time.monotonic())
+        start = max(time.monotonic(), self._next.get(model, 0))
+        self._next[model] = start + SECONDS_BETWEEN
+        await asyncio.sleep(max(0, start - time.monotonic()))
 
     async def generate(self, model, messages, tools):
         await self._wait(model)
@@ -134,7 +133,7 @@ async def main(name: str) -> int:
             ["node", "server.js"], cwd=BACKEND, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
         settings = base.model_copy(update={"database": f"{database}_agent", "shop_api_url": SHOP})
-        app = create_app(settings, Limits(gemini_requests_per_day=100000, turn_seconds=150), PacedGemini(settings))
+        app = create_app(settings, Limits(gemini_requests_per_day=100000, turn_seconds=150, first_model_seconds=20), PacedGemini(settings))
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://agent.test", timeout=200)
         async with httpx.AsyncClient(timeout=30) as http, app.router.lifespan_context(app), client as agent:
             for _ in range(60):

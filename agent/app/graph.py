@@ -19,6 +19,7 @@ from .shop import Shop, ShopError
 from .text import OBJECT_ID, estimate_tokens, looks_like_injection, reply_problem, shorten
 from .tools import PROGRESS, TOOLS, escalate_to_human, run_tool, switch_topic
 
+COMPLEX_TOPICS = {"refund"}  # always answered by the main model
 MAX_RESULT_CHARS = 6000
 KEEP_MESSAGES = 6
 
@@ -47,6 +48,7 @@ class Turn(TypedDict, total=False):
     evidence: str
     proposed: bool
     rewritten: bool
+    complex: bool
 
 
 class State(TypedDict, total=False):
@@ -85,7 +87,7 @@ def _start_of_turn(messages: list[AnyMessage]) -> int:
 async def guard(state: State, runtime: Runtime[Context]) -> dict:
     context = runtime.context
     text = state["messages"][-1].text
-    update = {"turn": Turn(model_calls=0, tool_calls=0, route_changes=0, seen={}, evidence="", proposed=False, rewritten=False)}
+    update = {"turn": Turn(model_calls=0, tool_calls=0, route_changes=0, seen={}, evidence="", proposed=False, rewritten=False, complex=False)}
     if looks_like_injection(text):
         context.trace.append({"step": "guard", "blocked": "injection"})
         return update | _final(prompts.INJECTION)
@@ -146,8 +148,9 @@ async def route(state: State, runtime: Runtime[Context]) -> dict:
         choice = await context.models.route([SystemMessage(prompts.ROUTER), HumanMessage(request)])
         turn["model_calls"] += 1
         chosen, sure, by = choice.route, choice.confidence, "model"
+        turn["complex"] = choice.complex
 
-    context.trace.append({"step": "route", "route": chosen, "confidence": sure, "by": by})
+    context.trace.append({"step": "route", "route": chosen, "confidence": sure, "by": by, "complex": turn["complex"]})
     if sure < 0.5:
         asked = state.get("clarifications", 0)
         if asked >= context.limits.clarifying_questions:
@@ -195,7 +198,10 @@ async def assistant(state: State, runtime: Runtime[Context]) -> dict:
     turn["model_calls"] += 1
     # On the last allowed call there are no tools, so the model has to answer.
     may_use_tools = turn["model_calls"] < limits.model_calls_per_turn and turn["tool_calls"] < limits.tool_calls_per_turn
-    answer, model = await context.models.answer(build_input(state, limits), TOOLS[state["route"]] if may_use_tools else [])
+    # A rewrite means the first answer was wrong, so the better model writes the second one.
+    is_complex = turn["complex"] or turn["rewritten"] or state["route"] in COMPLEX_TOPICS
+    available = TOOLS[state["route"]] if may_use_tools else []
+    answer, model = await context.models.answer(build_input(state, limits), available, is_complex)
     if not may_use_tools and answer.tool_calls:
         answer = AIMessage(answer.text)  # a model can ask for tools it was not given
     context.trace.append(

@@ -29,7 +29,7 @@ Within 24 hours of delivery, a customer can ask for a refund on My Orders, with 
 A chat window on the customer site, backed by a separate Python service in `agent/` (FastAPI, LangGraph, Gemini).
 
 1. The browser swaps the customer's login for a ten-minute token that opens only the assistant's own routes. The service never sees the login.
-2. Clear messages are routed by code, the rest by the small model. Each topic gets only the tools it needs.
+2. Clear messages are routed by code, the rest by the small model. Refunds and complex messages are answered by the main model, simple ones by the small one, and each stands in for the other. Each topic gets only the tools it needs.
 3. Prices, order states and refunds in an answer are compared with the tool results before the customer sees it.
 4. Cancelling and refund requests are only proposed. They happen when the customer presses a button, with their own login. Refund photos go straight to the shop, not to Gemini.
 

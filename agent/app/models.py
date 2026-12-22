@@ -21,6 +21,7 @@ class RouteChoice(BaseModel):
 
     route: Route
     confidence: float = Field(ge=0, le=1, description="How sure you are, from 0 to 1")
+    complex: bool = Field(default=False, description="True if it needs careful reasoning")
 
 
 class ModelUnavailable(Exception):
@@ -114,9 +115,10 @@ class Models:
                     break
         raise ModelUnavailable("The model is not answering")
 
-    async def answer(self, messages, tools) -> tuple[AIMessage, str]:
-        """Returns the answer and the name of the model that gave it."""
-        return await self._run(self._backend.generate, [self.main, self.small], messages, tools)
+    async def answer(self, messages, tools, is_complex: bool) -> tuple[AIMessage, str]:
+        """Returns the answer and the name of the model that gave it. The other model stands in if one fails."""
+        order = [self.main, self.small] if is_complex else [self.small, self.main]
+        return await self._run(self._backend.generate, order, messages, tools)
 
     async def summarise(self, messages) -> AIMessage:
         return (await self._run(self._backend.generate, [self.small, self.main], messages, []))[0]
