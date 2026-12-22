@@ -15,16 +15,22 @@ jobs:
   shop:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services: &mongo
-      mongo:
-        image: mongo:8
-        ports: ["27017:27017"]
     env: &mongo-uri
-      MONGO_URI: mongodb://localhost:27017/tadka
+      MONGO_URI: mongodb://localhost:27017/tadka?directConnection=true
     defaults:
       run:
         working-directory: backend
     steps:
+      # Refunds use transactions, which need a replica set, as on Atlas. A service container cannot start one.
+      - &start-mongo
+        name: Start MongoDB as a one-member replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          for i in $(seq 30); do
+            docker exec mongo mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate().ok }" && break
+            sleep 2
+          done
+          until docker exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; do sleep 1; done
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
@@ -35,9 +41,9 @@ jobs:
   assistant:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services: *mongo
     env: *mongo-uri
     steps:
+      - *start-mongo
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: backend/package-lock.json }
