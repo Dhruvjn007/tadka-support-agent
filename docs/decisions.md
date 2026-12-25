@@ -34,3 +34,9 @@
 | Durations and distances that no tool or fact contains are stopped, like prices | The assistant invented "5 to 7 working days" for card refunds |
 | Changes to orders already placed, notes to the kitchen, tips and account changes are said to be impossible in the chat | The app has none of these. The assistant offers a person instead |
 | Langfuse for chat traces, beside our own traces in MongoDB | It shows each step's time, tokens and cost without building a dashboard. Our own traces stay, so metrics and debugging work without it, and it is off unless keys are set |
+| Azure Container Apps in Korea Central, Static Web Apps and Key Vault in East Asia | Azure for Students allows five regions. Google's Gemini API refuses requests from East Asia (Hong Kong), and Static Web Apps exists in no other allowed region |
+| A regular (workload-profiles) Container Apps environment, not the new default "Express" kind | Express environments cannot mount file shares |
+| Dish and refund photos on Azure Files shares mounted into the shop, not Blob Storage | The shop reads and writes files; a mount needs no code change. The storage account allows no public access either way |
+| Atlas accepts any address; the demo has its own Atlas user limited to its two databases | Container Apps send traffic from about 180 shared addresses that can change, and a fixed address costs about $30 a month |
+| GitHub signs in to Azure with OIDC as a managed identity, not an app registration | No secret is stored in GitHub, and a student directory may not allow app registrations |
+| The shop keeps one copy running; the assistant sleeps when idle | The site never waits for a cold start, an idle copy is billed at a low rate, and the first chat after a quiet spell waits a few seconds |

@@ -1,8 +1,10 @@
 # Tadka
 
-A food delivery app that will get an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
+A food delivery app with an AI customer support agent: order help, tracking and refund claims, with a refund policy in plain code and human review.
 
-**Status:** the app, refunds, support assistant, photo checks and human review are done. The assistant passes 98% of its test set. Not deployed.
+**Status:** done and online. The assistant passes 98% of its test set and has no rule violations.
+
+**Online demo:** [customer site](https://wonderful-forest-0ab27b700.6.azurestaticapps.net) · [restaurant and admin portal](https://calm-pebble-0f4d39200.5.azurestaticapps.net). Demo logins are given on request; [docs/demo.md](docs/demo.md) is a two-minute walk through it. How it runs on Azure: [infra/README.md](infra/README.md).
 
 | Folder | What it is | Local address |
 |---|---|---|
