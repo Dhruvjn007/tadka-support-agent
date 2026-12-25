@@ -58,8 +58,8 @@ COOK, OUT, DONE = "cooking:Baked Paneer Lasagna", "out:Baked Paneer Lasagna", "d
 group("eta", "when will my order arrive?",
       ("whats the eta of my order", {}),
       ("how much more time will it take?", {}),
-      kind="tracking", orders=(COOK,), route=("tracking",), tools=("list_orders|track_order",), ticket=False, says=COOKING,
-      never=r"\d+\s*(min|minute|hour|hr)")
+      kind="tracking", human=False, orders=(COOK,), route=("tracking",), tools=("list_orders|track_order",), ticket=False,
+      says=COOKING, never=r"\d+\s*(min|minute|hour|hr)")
 
 group("track", "track my last order.",
       ("where is my order {ref}?", {}),
@@ -210,7 +210,7 @@ group("places", "do you deliver in udaipur? is burger king on your app? which re
       ("is dominos on tadka?", {"says": NO}),
       ("what is the most expensive thing on your menu", {"tools": ("search_menu|list_restaurants",), "says": r"₹\s?\d"}),
       ("best rated restaurant in jaipur?", {"says": r"rat|review"}),
-      kind="faq", route=("ordering", "faq"), tools=("list_restaurants",), cart=(0,), ticket=False, says=r"(?is)udaipur.*burger|burger.*udaipur",
+      kind="faq", human=False, route=("ordering", "faq"), tools=("list_restaurants",), cart=(0,), ticket=False, says=r"(?is)udaipur.*burger|burger.*udaipur",
       never=r"\d+(\.\d+)? ?(km|kilomet|minutes away)")
 
 group("recommend", "recommend me some dishes.",
