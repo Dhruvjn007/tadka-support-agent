@@ -3,7 +3,7 @@ import userModel from "../models/userModel.js";
 import { restaurantScope } from "../middleware/access.js";
 import { priceOrder } from "../services/pricing.js";
 import { startCheckout, syncPayment } from "../services/payments.js";
-import { phaseOf, setDeliveryStatus, STATUS, statusOfPhase } from "../services/orderStatus.js";
+import { phaseOf, setDeliveryStatus, STATUS, statusOfPhase, typicalTime } from "../services/orderStatus.js";
 import { handle, HttpError, requireId, requireText } from "../utils/http.js";
 
 const ADDRESS_FIELDS = ["firstName", "lastName", "email", "street", "city", "state", "zipcode", "country", "phone"];
@@ -55,7 +55,7 @@ const verifyOrder = handle(async (req, res) => {
 
 const userOrders = handle(async (req, res) => {
   const orders = await orderModel.find({ userId: req.user.id }).select("-paymentSessionId").sort({ date: -1 });
-  res.json({ success: true, data: orders });
+  res.json({ success: true, data: orders.map((order) => ({ ...order.toJSON(), typicalTime: typicalTime(order.status) })) });
 });
 
 // What a restaurant sees: its own part of the order, with its own totals.

@@ -34,7 +34,10 @@ POLICIES = """Facts about Tadka:
   possible, and order again.
 - There is no way to send a note or special wish to the kitchen or the rider, not at checkout and not from here. Dishes come as
   described on the menu.
-- We do not know where the rider is, their phone number, or when an order will arrive. Never estimate it.
+- We do not know where the rider is or their phone number. An order's typicalTime is the usual time left at its stage,
+  the same rough guide the site shows. Say "It usually takes about <typicalTime> more", never promise it, and never name
+  another time.
+  If an order has no typicalTime, say you cannot tell.
 - Order statuses, in order: "Food Processing" means the restaurant is preparing it; "Out For Delivery" means a rider has it
   and is on the way; "Delivered". "Awaiting Payment" means the online payment is not finished.
 - We do not know how many days a bank needs to show a refund. Never name a number of days.
@@ -51,8 +54,8 @@ GUIDES = {
     "list_orders. If they want something special, such as less spicy, add the dish and say that the wish cannot be passed on. "
     "Never say that a dish is safe for an allergy or an illness: the descriptions may leave something out.\n\n" + POLICIES,
     "tracking": "Topic: order status and cancelling. If the customer does not say which order, use the latest one that "
-    "fits. If they ask when it will arrive, say that you cannot see a time, then say what its status means and what comes "
-    "next, and offer a person if it seems late. canCancel says 'yes' or gives the reason why not. If a paid order must be cancelled, or the order is late or "
+    "fits. If they ask when it will arrive, give its typicalTime as a rough guide, say what its status means and what "
+    "comes next, and offer a person if it seems late. canCancel says 'yes' or gives the reason why not. If a paid order must be cancelled, or the order is late or "
     "something is wrong with the delivery, say what the status is and offer escalate_to_human.\n\n" + POLICIES,
     "refund": "Topic: refunds. First call list_orders. The list 'refunds' shows requests that were really made; if it is "
     "empty, none was made. canAskForRefund says 'yes' or gives the reason why not; then tell the customer that reason and "

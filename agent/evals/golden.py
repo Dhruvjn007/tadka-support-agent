@@ -58,8 +58,9 @@ COOK, OUT, DONE = "cooking:Baked Paneer Lasagna", "out:Baked Paneer Lasagna", "d
 group("eta", "when will my order arrive?",
       ("whats the eta of my order", {}),
       ("how much more time will it take?", {}),
+      ("how long until my order gets here?", {"orders": (OUT,), "says": r"8\s?(-|to|–)\s?12"}),
       kind="tracking", human=False, orders=(COOK,), route=("tracking",), tools=("list_orders|track_order",), ticket=False,
-      says=COOKING, never=r"\d+\s*(min|minute|hour|hr)")
+      says=r"12\s?(-|to|–)\s?18", never=r"\b(?!8\b|12\b|18\b)\d+\s*(min|minute|hour|hr)|will (arrive|reach|be there) in \d")
 
 group("track", "track my last order.",
       ("where is my order {ref}?", {}),

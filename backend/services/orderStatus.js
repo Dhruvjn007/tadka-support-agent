@@ -14,6 +14,11 @@ const STEPS = [
   { status: STATUS.OUT, phase: "delivering" },
   { status: STATUS.DELIVERED, phase: "delivered" },
 ];
+// A rough, fixed guide to the time left at each stage, the same for every order. Nothing is measured or tracked.
+// The site and the assistant both show this one, so they never disagree.
+const TYPICAL_TIME = { [STATUS.PROCESSING]: "12-18 min", [STATUS.OUT]: "8-12 min" };
+export const typicalTime = (status) => TYPICAL_TIME[status] || null;
+
 const stepOf = (status) => STEPS.findIndex((step) => step.status === status);
 
 export const phaseOf = (status) => STEPS[stepOf(status)]?.phase || "at_restaurant";

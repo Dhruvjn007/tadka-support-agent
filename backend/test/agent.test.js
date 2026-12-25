@@ -244,3 +244,17 @@ test("every call is logged, refused ones too, and the log cannot be changed", as
     async () => { const row = await audit().findOne(); row.status = 1; await row.save(); },
   ]) await assert.rejects(change, /cannot be changed/);
 });
+
+test("the site and the assistant show the same rough time for an order", async () => {
+  const { order } = await t.order(t.asha, [[t.roll, 1]]);
+  const times = async () => {
+    const site = (await t.request("POST", "/order/userorders", { as: t.asha, body: {} })).body.data.find((o) => o._id === String(order._id));
+    const assistant = (await call(t.asha, "GET", `/orders/${order._id}`)).body.data;
+    return [site.typicalTime, assistant.typicalTime];
+  };
+  assert.deepEqual(await times(), ["12-18 min", "12-18 min"]);
+  await t.Order.updateOne({ _id: order._id }, { status: "Out For Delivery" });
+  assert.deepEqual(await times(), ["8-12 min", "8-12 min"]);
+  await t.Order.updateOne({ _id: order._id }, { status: "Delivered" });
+  assert.deepEqual(await times(), [null, null]);
+});

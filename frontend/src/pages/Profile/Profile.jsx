@@ -213,8 +213,8 @@ const Profile = () => {
   const metrics = useMemo(() => {
     if (/awaiting|cancelled/i.test(activeOrder?.status || "")) return { eta: "--" };
     if (phase === "delivered") return { eta: "Delivered" };
-    if (phase === "delivering") return { eta: "8-12 min" };
-    return { eta: "12-18 min" };
+    // A rough guide from the shop, the same one the assistant gives
+    return { eta: activeOrder?.typicalTime || "--" };
   }, [phase, activeOrder]);
 
   if (!token) {

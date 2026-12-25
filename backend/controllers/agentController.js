@@ -13,6 +13,7 @@ import { handOver } from "../services/handOver.js";
 import { cancelBlocker } from "../services/cancelOrder.js";
 import { DELIVERY_FEE, priceOrder } from "../services/pricing.js";
 import { refundBlocker } from "../services/refunds.js";
+import { typicalTime } from "../services/orderStatus.js";
 import { handle, HttpError, requireId, requireText } from "../utils/http.js";
 
 const MAX_RESULTS = 8;
@@ -149,6 +150,7 @@ const describeOrder = (order, refunds, restaurantNames) => {
     reference: `#${String(order._id).slice(-6)}`,
     placedAt: order.date,
     status: order.status,
+    typicalTime: typicalTime(order.status),
     paid: order.payment,
     paymentMethod: order.paymentMethod === "card" ? "card" : "cash on delivery",
     subTotal: order.subTotal,
