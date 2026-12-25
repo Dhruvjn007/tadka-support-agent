@@ -10,8 +10,8 @@ param deployerObjectId string
 param deployApps bool = false
 param shopImage string = 'ghcr.io/dhruvjn007/tadka-shop:latest'
 param assistantImage string = 'ghcr.io/dhruvjn007/tadka-assistant:latest'
-@description('GitHub repository allowed to deploy, as owner/name.')
-param githubRepo string = 'Dhruvjn007/tadka-support-agent'
+@description('Who may deploy: the main branch of the GitHub repository. GitHub now names owner and repository with their numeric IDs too.')
+param githubSubject string = 'repo:Dhruvjn007@153881358/tadka-support-agent@1507812261:ref:refs/heads/main'
 @description('Monthly budget for this resource group, in the billing currency.')
 param monthlyBudget int = 10
 param budgetEmails array
@@ -114,7 +114,7 @@ resource githubMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedI
   name: 'main-branch'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    subject: githubSubject
     audiences: ['api://AzureADTokenExchange']
   }
 }
