@@ -4,6 +4,7 @@ import orderModel from "../models/orderModel.js";
 import promotionModel from "../models/promotionModel.js";
 import refundModel from "../models/refundModel.js";
 import restaurantModel from "../models/restaurantModel.js";
+import reviewModel from "../models/reviewModel.js";
 import userModel from "../models/userModel.js";
 import { agentEnabled, issueAgentToken, writeAudit } from "../middleware/agentAuth.js";
 import { confirmAction, dismissAction, proposeAction } from "../services/agentActions.js";
@@ -29,7 +30,8 @@ const me = (req, res) => res.json({ success: true, data: { id: req.user.id, scop
 const searchMenu = handle(async (req, res) => {
   const query = String(req.query.q || "").toLowerCase().slice(0, 100);
   const maxPrice = Number(req.query.maxPrice) || Infinity;
-  const cheapestFirst = req.query.sort === "price";
+  // "price" is lowest first, "price_desc" highest first
+  const direction = { price: 1, price_desc: -1 }[req.query.sort] || 0;
   const [foods, restaurants, cities] = await Promise.all([
     foodModel.find({ active: true }).sort({ name: 1, _id: 1 }).lean(), // the same order every time
     restaurantModel.find({ active: true }).lean(),
@@ -56,10 +58,42 @@ const searchMenu = handle(async (req, res) => {
       };
     })
     .filter(({ score }) => !words.length || score > 0)
-    .sort((a, b) => b.score - a.score || (cheapestFirst ? a.dish.price - b.dish.price : 0))
+    .sort((a, b) => b.score - a.score || direction * (a.dish.price - b.dish.price))
     .slice(0, MAX_RESULTS)
     .map(({ dish }) => dish);
   res.json({ success: true, data });
+});
+
+// Every city and restaurant on Tadka, with the price range and the rating from approved reviews.
+const listRestaurants = handle(async (req, res) => {
+  const [restaurants, cities, foods, ratings] = await Promise.all([
+    restaurantModel.find({ active: true }).sort({ name: 1 }).lean(),
+    cityModel.find({ active: true }).sort({ name: 1 }).lean(),
+    foodModel.find({ active: true }, { restaurantId: 1, price: 1 }).lean(),
+    reviewModel.aggregate([
+      { $match: { status: "approved" } },
+      { $group: { _id: "$restaurantId", rating: { $avg: { $ifNull: ["$ratingAvg", "$rating"] } }, reviews: { $sum: 1 } } },
+    ]),
+  ]);
+  const cityNames = names(cities);
+  const ratingOf = new Map(ratings.map((r) => [String(r._id), r]));
+  const data = restaurants
+    .filter((restaurant) => cityNames.has(String(restaurant.cityId)))
+    .map((restaurant) => {
+      const prices = foods.filter((food) => String(food.restaurantId) === String(restaurant._id)).map((food) => food.price);
+      const rated = ratingOf.get(String(restaurant._id));
+      return {
+        name: restaurant.name,
+        city: cityNames.get(String(restaurant.cityId)),
+        dishes: prices.length,
+        cheapestDish: prices.length ? Math.min(...prices) : null,
+        priciestDish: prices.length ? Math.max(...prices) : null,
+        minOrder: restaurant.minOrder || 0,
+        rating: rated?.rating ? Math.round(rated.rating * 10) / 10 : null,
+        reviews: rated?.reviews || 0,
+      };
+    });
+  res.json({ success: true, data: { cities: [...cityNames.values()], restaurants: data } });
 });
 
 const cart = handle(async (req, res) => {
@@ -203,4 +237,4 @@ const dismiss = handle(async (req, res) => {
   res.json({ success: true });
 });
 
-export { createSession, me, searchMenu, cart, promotions, orders, orderById, propose, escalate, updates, confirm, dismiss };
+export { createSession, me, searchMenu, listRestaurants, cart, promotions, orders, orderById, propose, escalate, updates, confirm, dismiss };

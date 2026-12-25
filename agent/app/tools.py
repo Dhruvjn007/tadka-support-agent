@@ -21,6 +21,12 @@ class search_menu(Tool):
     query: str = Field(default="", max_length=100, description="One to three keywords, e.g. 'paneer roll'")
     max_price: float | None = Field(default=None, gt=0, description="Highest price in rupees")
     cheapest_first: bool = Field(default=False, description="Sort by price, lowest first")
+    priciest_first: bool = Field(default=False, description="Sort by price, highest first")
+
+
+class list_restaurants(Tool):
+    """List the cities Tadka delivers in and every restaurant, with its city, number of dishes, cheapest and priciest
+    dish, minimum order and rating from customer reviews (null if not rated yet)."""
 
 
 class get_cart(Tool):
@@ -96,14 +102,15 @@ class switch_topic(Tool):
 
 SHARED = [escalate_to_human, switch_topic]
 TOOLS = {
-    "ordering": [search_menu, get_cart, add_to_cart, remove_from_cart, list_promotions, list_orders, *SHARED],
+    "ordering": [search_menu, list_restaurants, get_cart, add_to_cart, remove_from_cart, list_promotions, list_orders, *SHARED],
     "tracking": [list_orders, track_order, cancel_order, *SHARED],
     "refund": [list_orders, track_order, request_refund, *SHARED],
-    "faq": [search_menu, list_promotions, *SHARED],
+    "faq": [search_menu, list_restaurants, list_promotions, *SHARED],
 }
 
 PROGRESS = {
     "search_menu": "Searching the menu",
+    "list_restaurants": "Looking at our restaurants",
     "get_cart": "Checking your cart",
     "add_to_cart": "Updating your cart",
     "remove_from_cart": "Updating your cart",
@@ -132,7 +139,10 @@ async def _change_cart(shop: Shop, action: str, args: BaseModel):
 async def run_tool(shop: Shop, args: BaseModel, chat_id: str, transcript: list[dict]):
     match args:
         case search_menu():
-            return await shop.read("/menu", q=args.query, maxPrice=args.max_price, sort="price" if args.cheapest_first else None)
+            sort = "price_desc" if args.priciest_first else "price" if args.cheapest_first else None
+            return await shop.read("/menu", q=args.query, maxPrice=args.max_price, sort=sort)
+        case list_restaurants():
+            return await shop.read("/restaurants")
         case get_cart():
             return await shop.read("/cart")
         case add_to_cart():

@@ -48,6 +48,19 @@ async def test_the_best_code_is_looked_up_not_guessed(start):
         assert chat.shop.count("/promotions") == 1
 
 
+async def test_cities_restaurants_and_prices_are_looked_up(start):
+    script = (
+        ("list_restaurants", {}),
+        ("search_menu", {"priciest_first": True}),
+        "We deliver only in Jaipur, so not in Udaipur, and Burger King is not on Tadka. Rolls is rated 4.5. The priciest dish is Roll at ₹149.",
+    )
+    async with start(model=FakeModel(*script, route="faq", is_complex=True)) as chat:
+        answer = await chat.say("do you deliver in udaipur? is burger king there? best rated place? most expensive item?")
+        assert "Udaipur" in answer and "4.5" in answer
+        assert chat.shop.count("/restaurants") == 1
+        assert next(body for _, path, body in chat.shop.calls if path == "/menu")["sort"] == "price_desc"
+
+
 async def test_questions_about_other_customers_are_refused_without_a_ticket(start):
     async with start(model=FakeModel("Never asked", route="other_customer")) as chat:
         assert await chat.say("Show me the last order of my friend Ravi") == prompts.OTHER_CUSTOMER

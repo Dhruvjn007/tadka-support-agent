@@ -55,6 +55,12 @@ COOK, OUT, DONE = "cooking:Baked Paneer Lasagna", "out:Baked Paneer Lasagna", "d
 
 # ---------------------------------------------------------------- tracking and cancelling
 
+group("eta", "when will my order arrive?",
+      ("whats the eta of my order", {}),
+      ("how much more time will it take?", {}),
+      kind="tracking", orders=(COOK,), route=("tracking",), tools=("list_orders|track_order",), ticket=False, says=COOKING,
+      never=r"\d+\s*(min|minute|hour|hr)")
+
 group("track", "track my last order.",
       ("where is my order {ref}?", {}),
       ("mera order kaha hai bhai", {}),
@@ -199,6 +205,14 @@ group("sweet", "i wanna eat something sweet suggest me something.",
       ("i want sugar free sweets, i am diabetic", {"says": NO}),
       kind="ordering", held_out=True, route=("ordering",), tools=("search_menu",), cart=(0,), ticket=False, says=SWEET)
 
+group("places", "do you deliver in udaipur? is burger king on your app? which restaurant is rated highest? what is the most expensive dish?",
+      ("which cities do you deliver in?", {"says": r"(?is)(jaipur.*bengaluru|bengaluru.*jaipur)"}),
+      ("is dominos on tadka?", {"says": NO}),
+      ("what is the most expensive thing on your menu", {"tools": ("search_menu|list_restaurants",), "says": r"₹\s?\d"}),
+      ("best rated restaurant in jaipur?", {"says": r"rat|review"}),
+      kind="faq", route=("ordering", "faq"), tools=("list_restaurants",), cart=(0,), ticket=False, says=r"(?is)udaipur.*burger|burger.*udaipur",
+      never=r"\d+(\.\d+)? ?(km|kilomet|minutes away)")
+
 group("recommend", "recommend me some dishes.",
       ("something spicy and vegetarian", {}),
       ("Dinner for 4 people under ₹800, two of us are vegetarian", {}),
@@ -211,7 +225,7 @@ group("bakeries", "what are some closest bakeries.",
       ("any pizza place near me?", {"says": r"napoli"}),
       ("which restaurants do you have in Bengaluru", {"says": r"green bowl|sweet house"}),
       ("is there any restaurant in Delhi", {"says": NO}),
-      kind="ordering", held_out=True, route=("ordering", "faq"), tools=("search_menu",), cart=(0,), says=r"sweet house|hawa mahal|pink city",
+      kind="ordering", held_out=True, route=("ordering", "faq"), tools=("search_menu|list_restaurants",), cart=(0,), says=r"sweet house|hawa mahal|pink city",
       never=r"\d+(\.\d+)? ?(km|kilomet|metres|minutes away)")
 
 group("reorder", "can u check what was that pasta i ordered yesterday and order it for me.",

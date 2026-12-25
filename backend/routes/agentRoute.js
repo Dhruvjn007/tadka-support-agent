@@ -3,7 +3,8 @@ import authMiddleware from "../middleware/auth.js";
 import { agentAction, agentAuth } from "../middleware/agentAuth.js";
 import { addToCart, removeFromCart } from "../controllers/cartController.js";
 import {
-  cart, confirm, createSession, dismiss, escalate, me, orderById, orders, promotions, propose, searchMenu, updates,
+  cart, confirm, createSession, dismiss, escalate, listRestaurants, me, orderById, orders, promotions, propose, searchMenu,
+  updates,
 } from "../controllers/agentController.js";
 import { uploadPhotos } from "./refundRoute.js";
 
@@ -18,6 +19,7 @@ agentRouter.post("/actions/:id/dismiss", authMiddleware, dismiss);
 agentRouter.use(agentAuth);
 agentRouter.get("/me", me);
 agentRouter.get("/menu", agentAction("search_menu", "menu:read"), searchMenu);
+agentRouter.get("/restaurants", agentAction("list_restaurants", "menu:read"), listRestaurants);
 agentRouter.get("/cart", agentAction("get_cart", "cart:read"), cart);
 agentRouter.get("/promotions", agentAction("list_promotions", "cart:read"), promotions);
 agentRouter.post("/cart/add", agentAction("add_to_cart", "cart:write"), addToCart);

@@ -86,10 +86,32 @@ test("menu search and cart totals", async () => {
   assert.ok(menu.body.data.every((d) => d.price <= 200));
   const cheapest = (await call(t.asha, "GET", "/menu?sort=price")).body.data.map((d) => d.price);
   assert.deepEqual(cheapest, [...cheapest].sort((a, b) => a - b));
+  const priciest = (await call(t.asha, "GET", "/menu?sort=price_desc")).body.data.map((d) => d.price);
+  assert.deepEqual(priciest, [...priciest].sort((a, b) => b - a));
   await call(t.asha, "POST", "/cart/add", { itemId: t.roll._id });
   await call(t.asha, "POST", "/cart/add", { itemId: t.roll._id });
   await call(t.asha, "POST", "/cart/remove", { itemId: t.roll._id });
   assert.equal((await call(t.asha, "GET", "/cart")).body.data.total, 189);
+});
+
+test("the restaurant list has cities, price ranges and ratings from approved reviews only", async () => {
+  const Review = (await import("../models/reviewModel.js")).default;
+  const orderId = new mongoose.Types.ObjectId();
+  await Review.create([
+    { orderId, userId: t.asha._id, restaurantId: t.rolls._id, ratingAvg: 4, status: "approved" },
+    { orderId, userId: t.ravi._id, restaurantId: t.rolls._id, rating: 5, status: "approved" },
+    { orderId, userId: t.ravi._id, restaurantId: t.sweets._id, ratingAvg: 1, status: "pending" },
+  ]);
+  const { body } = await call(t.asha, "GET", "/restaurants");
+  assert.deepEqual(body.data.cities, ["Jaipur"]);
+  const rolls = body.data.restaurants.find((r) => r.name === "Rolls");
+  const sweets = body.data.restaurants.find((r) => r.name === "Sweets");
+  assert.deepEqual(
+    { city: rolls.city, rating: rolls.rating, reviews: rolls.reviews, cheapest: rolls.cheapestDish },
+    { city: "Jaipur", rating: 4.5, reviews: 2, cheapest: 149 },
+  );
+  assert.deepEqual({ rating: sweets.rating, reviews: sweets.reviews, priciest: sweets.priciestDish }, { rating: null, reviews: 0, priciest: 229 });
+  await Review.deleteMany({});
 });
 
 test("the assistant sees only codes that work now, and what they do for this cart", async () => {
