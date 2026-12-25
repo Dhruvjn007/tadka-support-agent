@@ -1,8 +1,13 @@
-// Everything the online demo runs on. Deploy with infra/README.md. Secrets are never parameters here:
+﻿// Everything the online demo runs on. Deploy with infra/README.md. Secrets are never parameters here:
 // they are put into Key Vault by infra/secrets.py and read by the apps through a managed identity.
 
-@description('Region. Azure for Students allows only a few; East Asia has every service used here.')
-param location string = 'eastasia'
+// Azure for Students allows only a few regions. The apps run in Korea Central, because Google's Gemini API refuses
+// requests from East Asia (Hong Kong). Key Vault, the identities and the sites stay in East Asia, the only allowed
+// region with Static Web Apps.
+@description('Region of the apps, their storage and logs.')
+param location string = 'koreacentral'
+@description('Region of Key Vault, the identities and the two sites.')
+param homeLocation string = 'eastasia'
 param prefix string = 'tadka'
 @description('Your own Azure AD object ID, so you may write the Key Vault secrets.')
 param deployerObjectId string
@@ -68,12 +73,12 @@ resource refundShare 'Microsoft.Storage/storageAccounts/fileServices/shares@2023
 
 resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${prefix}-apps'
-  location: location
+  location: homeLocation
 }
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: kvName
-  location: location
+  location: homeLocation
   properties: {
     tenantId: subscription().tenantId
     sku: { family: 'A', name: 'standard' }
@@ -106,7 +111,7 @@ resource deployerWritesSecrets 'Microsoft.Authorization/roleAssignments@2022-04-
 // GitHub Actions signs in as this identity with OIDC: no password or key is stored in GitHub.
 resource githubIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${prefix}-github'
-  location: location
+  location: homeLocation
 }
 
 resource githubMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
@@ -129,7 +134,7 @@ resource githubDeploys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
-  name: '${prefix}-env'
+  name: '${prefix}-apps-env'
   location: location
   properties: {
     // Not the new default "Express" kind, which cannot mount file shares. Consumption billing, as before.
@@ -173,14 +178,14 @@ resource envRefunds 'Microsoft.App/managedEnvironments/storages@2024-03-01' = {
 
 resource site 'Microsoft.Web/staticSites@2023-12-01' = {
   name: '${prefix}-site'
-  location: location
+  location: homeLocation
   sku: { name: 'Free', tier: 'Free' }
   properties: {}
 }
 
 resource portal 'Microsoft.Web/staticSites@2023-12-01' = {
   name: '${prefix}-portal'
-  location: location
+  location: homeLocation
   sku: { name: 'Free', tier: 'Free' }
   properties: {}
 }
