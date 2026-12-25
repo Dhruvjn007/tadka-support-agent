@@ -1,0 +1,10 @@
+.venv
+.env
+.env.*
+!.env.example
+tests
+evals
+__pycache__
+.ruff_cache
+.pytest_cache
+Dockerfile

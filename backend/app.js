@@ -4,6 +4,7 @@ dotenv.config();
 import "./config/cloudinary.js";
 
 import express from "express"
+import mongoose from "mongoose"
 import cors from "cors"
 import foodRouter from "./routes/foodRoute.js"
 import userRouter from "./routes/userRoute.js"
@@ -62,6 +63,12 @@ app.use("/api/support", supportRouter)
 app.use("/api/refund", refundRouter)
 app.use("/api/agent", agentRouter)
 if ((process.env.PAYMENT_PROVIDER || "fake") === "fake") app.use("/api/fake-payment", fakePaymentRouter)
+
+// For Azure: up only when the database is connected.
+app.get("/health", (req, res) => {
+  const up = mongoose.connection.readyState === 1;
+  res.status(up ? 200 : 503).json({ ok: up });
+});
 
 app.get("/", (req, res) => {
   res.send("API Working")

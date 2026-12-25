@@ -84,6 +84,9 @@ const restaurants = [
 const upsert = (model, match, data) =>
   model.findOneAndUpdate(match, data, { upsert: true, new: true, setDefaultsOnInsert: true });
 
+// The online demo sets its own passwords, so the ones written here only work on a computer of your own.
+const demoPassword = (role, fallback) => process.env[`SEED_${role}_PASSWORD`] || fallback;
+
 const upsertUser = async ({ password, ...user }) =>
   upsert(userModel, { email: user.email }, { ...user, password: await bcrypt.hash(password, 10), active: true });
 
@@ -107,11 +110,11 @@ const run = async () => {
         )
       )
     );
-    await upsertUser({ ...owner, role: "restaurantOwner", restaurantIds: [restaurant._id] });
+    await upsertUser({ ...owner, password: demoPassword("OWNER", owner.password), role: "restaurantOwner", restaurantIds: [restaurant._id] });
   }
 
-  await upsertUser({ name: "Tadka Admin", email: "admin@example.com", password: "Admin@123", role: "admin" });
-  await upsertUser({ name: "Asha Verma", email: "customer@example.com", password: "Customer@123", role: "user" });
+  await upsertUser({ name: "Tadka Admin", email: "admin@example.com", password: demoPassword("ADMIN", "Admin@123"), role: "admin" });
+  await upsertUser({ name: "Asha Verma", email: "customer@example.com", password: demoPassword("CUSTOMER", "Customer@123"), role: "user" });
 
   await upsert(
     promotionModel,
